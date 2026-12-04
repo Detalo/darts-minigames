@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Darts Minigames</title>
+<!-- Installable: "Install app" in Chrome and Edge, "Add to Home Screen" on
+     phones and tablets. Opens in its own window without the browser's bars. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#12141a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Darts">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -37,8 +46,9 @@
     <button id="homeBtn" class="ghost">Overview</button>
     <button id="lobbyBtn" class="ghost" title="Lobby: players, names and online play">Lobby</button>
     <button id="statsBtn" class="ghost" title="Games played and who did how well">Statistics</button>
-    <button id="soundBtn" class="ghost icon" title="Sound">♫</button>
-    <button id="settingsBtn" class="ghost icon" title="Settings">⚙</button>
+    <button id="fullBtn" class="ghost icon" title="Full screen" aria-label="Full screen" hidden></button>
+    <button id="soundBtn" class="ghost icon" title="Sound" aria-label="Sound"></button>
+    <button id="settingsBtn" class="ghost icon" title="Settings" aria-label="Settings"></button>
   </nav>
 </header>
 

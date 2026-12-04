@@ -104,6 +104,18 @@ class Static(unittest.TestCase):
         self.assertIn("no-store", h["Cache-Control"])
         self.assertNotIn("Python", h["Server"])
 
+    def test_installable(self):
+        status, h, body = request("GET", "/manifest.webmanifest")
+        self.assertEqual(status, 200)
+        self.assertTrue(h["Content-Type"].startswith("application/manifest+json"))
+        manifest = json.loads(body)
+        for icon in manifest["icons"]:
+            status, h, _ = request("GET", "/" + icon["src"])
+            self.assertEqual(status, 200, icon["src"])
+            self.assertEqual(h["Content-Type"].split(";")[0], icon["type"], icon["src"])
+        self.assertIn('rel="manifest"', request("GET", "/")[2].decode())
+        self.assertEqual(request("GET", "/keep-awake.mp4")[1]["Content-Type"], "video/mp4")
+
     def test_nothing_outside_static_is_served(self):
         for path in ("/../server.py", "/..%2fserver.py", "/%2e%2e/server.py", "/core/../../server.py"):
             status, _, body = request("GET", path)

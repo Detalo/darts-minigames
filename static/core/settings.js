@@ -60,6 +60,13 @@ export const GROUPS = [
     ],
   },
   {
+    title: "Screen",
+    hint: "A tablet next to the board should not go dark in the middle of a leg.",
+    fields: [
+      chk("UI.wakeLock", "Keep the screen on while a game is open"),
+    ],
+  },
+  {
     title: "Overlays", advanced: true,
     hint: "How long the large messages stay above the board.",
     fields: [

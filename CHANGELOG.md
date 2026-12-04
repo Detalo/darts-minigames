@@ -4,6 +4,15 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- The screen stays on while a game is open, so a tablet next to the board no longer
+  goes dark mid-leg. Uses the Screen Wake Lock API where the browser offers it
+  (https or localhost) and a tiny silent video elsewhere, such as a tablet opening
+  the page over `http://` at home. Can be switched off under Settings → Screen.
+- Full screen button in the bar (hidden where the browser cannot do it, such as
+  Safari on the iPhone).
+- Installable as an app: web app manifest, app icons and a favicon. The browser bar
+  takes the colour of the chosen theme.
+- The sound and settings buttons use drawn icons that match the new full screen button.
 - Tests: every game is played through with random darts for every number of
   players, plus rule tests for 501 and Halve It and tests for the server.
   GitHub runs them on every push and pull request.

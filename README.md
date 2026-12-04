@@ -73,6 +73,9 @@ Players without a board play by hand.
   friends elsewhere, use case C.
 - **Statistics:** every finished game lands in your history. It is encrypted in your
   browser before it reaches the server, and a code or QR code takes it to another device.
+- **Made for a screen next to the board:** the screen stays on while a game is open,
+  one tap goes full screen, and the page installs as an app ("Install app" in Chrome
+  and Edge, "Add to Home Screen" on a phone or tablet).
 - **Your look:** four colour themes, sounds, and a switch for less motion.
 
 ## More

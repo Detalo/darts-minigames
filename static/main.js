@@ -5,6 +5,9 @@ import { initNames, openNames, playerCount, setRemoteNames } from "./core/player
 import * as lobby from "./core/lobby.js";
 import { initChat } from "./core/chat.js";
 import { play, soundOn, toggleSound } from "./core/sound.js";
+import * as awake from "./core/awake.js";
+import * as screen from "./core/screen.js";
+import { barIcon } from "./core/icons.js";
 import * as link from "./core/link.js";
 import { initSettings, openSettings } from "./core/settings.js";
 import { fromLink, initStats, renderStats } from "./core/statsview.js";
@@ -31,6 +34,7 @@ function show(view) {
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("hidden", v.id !== view));
   document.body.classList.remove("setupOpen");   // the game sets it again on entering
   document.body.classList.toggle("playing", !!byId[view]);
+  awake.want(!!byId[view]);
   const el = $(view);                                  // the view slides in briefly
   if (el) { el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); }
   active = byId[view] || null;
@@ -502,16 +506,19 @@ $("soundBtn").onclick = () => renderSound(toggleSound());
 
 function renderSound(on) {
   const b = $("soundBtn");
-  b.textContent = on ? "♫" : "✕";
+  b.innerHTML = barIcon(on ? "sound" : "soundOff");
   b.title = on ? "Sound on" : "Sound off";
+  b.setAttribute("aria-label", b.title);
   b.classList.toggle("muted", !on);
 }
+$("settingsBtn").innerHTML = barIcon("settings");
+screen.initScreen();
 
 /* ---------- Settings ----------
    The window only knows paths from config.js; what to do afterwards is here:
    redraw – and for board colours rebuild every board already built. */
 initSettings({
-  onLive: () => active && active.render(),
+  onLive: () => { awake.refresh(); if (active) active.render(); },
   onBoard: () => {
     Object.values(byId).forEach((g) => g.remountBoard && g.remountBoard());
     if (active) active.render();

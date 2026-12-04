@@ -44,6 +44,7 @@ export const UI = {
   pollMs: 350,           // interval at which the browser polls the board directly
   theme: "classic",    // theme – list in core/theme.js, colours in style.css
   animations: true,      // motion in the interface
+  wakeLock: true,        // keep the screen on while a game is open (core/awake.js)
   dartsPerTurn: 3,       // darts per visit
   flashMs: 4800,         // how long an overlay stays (player change, interim messages)
   resultMs: 8000,        // how long the final message stays
