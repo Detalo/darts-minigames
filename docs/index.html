@@ -29,6 +29,9 @@
   --acc-press: #6db3ff;
   --on-bright: #0f1117;
   --p0: #4ea1ff; --p1: #f0b429; --p2: #e05ad8; --p3: #34d1bf;
+  /* the same colours 15% towards the ground, for the large fields - the bright
+     ones stay for buttons and small accents. Dark text keeps 4.5:1 on all four. */
+  --p0-deep: #458bdc; --p1-deep: #ce9c26; --p2-deep: #c14fbb; --p3-deep: #2eb4a6;
   --red: #c8202a; --green: #1e8f4e; --cream: #e9dbb8; --black: #1d1d1d;
 
   --face: "Fredoka", ui-rounded, "Segoe UI", system-ui, sans-serif;
@@ -116,7 +119,7 @@ code { font-family: var(--code); font-size: 0.92em; }
 @media (hover: hover) and (pointer: fine) { .visit button:hover { background: #354055; } }
 
 /* ---------- players: one control, blown up ---------- */
-.players { position: relative; height: 92svh; min-height: 620px; overflow: hidden; background: var(--field, var(--p1)); color: var(--on-bright); transition: background-color 320ms ease; }
+.players { position: relative; height: 92svh; min-height: 620px; overflow: hidden; background: var(--field, var(--p1-deep)); color: var(--on-bright); transition: background-color 320ms ease; }
 .players .copy { position: relative; z-index: 2; padding: clamp(56px, 8vh, 96px) var(--margin) 0; max-width: 34em; display: grid; gap: 16px; }
 .players h2 { font-size: var(--step-head); }
 .players .copy p { font-size: var(--step-lead); line-height: 1.35; max-width: 22em; }
@@ -153,10 +156,10 @@ code { font-family: var(--code); font-size: 0.92em; }
 .shot img.out { opacity: 0; }
 @keyframes drift { from { transform: scale(1); } to { transform: scale(1.045); } }
 .preview figcaption { margin-top: 12px; font-size: var(--step-small); font-weight: 500; }
-.f0 { --c: var(--p0); --tab-x: var(--margin); }
-.f1 { --c: var(--p1); --tab-x: 26%; }
-.f2 { --c: var(--p2); --tab-x: 50%; }
-.f3 { --c: var(--p3); --tab-x: 72%; }
+.f0 { --c: var(--p0-deep); --tab-x: var(--margin); }
+.f1 { --c: var(--p1-deep); --tab-x: 26%; }
+.f2 { --c: var(--p2-deep); --tab-x: 50%; }
+.f3 { --c: var(--p3-deep); --tab-x: 72%; }
 
 /* ---------- sentences with switches ---------- */
 .feats { padding-top: var(--section); }
@@ -172,11 +175,11 @@ code { font-family: var(--code); font-size: 0.92em; }
 .switch[aria-checked="true"]::after { transform: translateX(1em); background: var(--on); }
 .switch:active::after { width: 1.15em; }
 .feat:nth-of-type(1) { --on: var(--green); --on-ink: #fff; }
-.feat:nth-of-type(2) { --on: var(--p0); --on-ink: var(--on-bright); }
-.feat:nth-of-type(3) { --on: var(--p1); --on-ink: var(--on-bright); }
-.feat:nth-of-type(4) { --on: var(--p2); --on-ink: var(--on-bright); }
+.feat:nth-of-type(2) { --on: var(--p0-deep); --on-ink: var(--on-bright); }
+.feat:nth-of-type(3) { --on: var(--p1-deep); --on-ink: var(--on-bright); }
+.feat:nth-of-type(4) { --on: var(--p2-deep); --on-ink: var(--on-bright); }
 .feat:nth-of-type(5) { --on: var(--red); --on-ink: #fff; }
-.feat:nth-of-type(6) { --on: var(--p3); --on-ink: var(--on-bright); }
+.feat:nth-of-type(6) { --on: var(--p3-deep); --on-ink: var(--on-bright); }
 
 /* ---------- getting it running: drag through the stages ---------- */
 .run { margin-top: var(--section); display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; min-height: 88svh; }
@@ -238,7 +241,7 @@ code { font-family: var(--code); font-size: 0.92em; }
 /* ---------- footer: the mark, built large ---------- */
 .foot { background: var(--surface); padding: clamp(56px, 7vw, 96px) var(--margin) 32px; }
 .blocks { display: flex; gap: 4px; align-items: flex-end; height: 34svh; min-height: 200px; }
-.blocks span { flex: 1; display: grid; place-items: end center; padding-bottom: 0.12em; border-radius: 14px 14px 0 0; background: var(--c); color: var(--surface);
+.blocks span { flex: 1; display: grid; place-items: end center; padding-bottom: 0.12em; border-radius: 14px 14px 0 0; background: color-mix(in srgb, var(--c) 85%, var(--bg)); color: var(--surface);
   font-size: clamp(1.75rem, 5.6vw, 6.5rem); font-weight: 600; line-height: 1; transform-origin: bottom; }
 .blocks .gap { flex: 0.35; background: transparent; }
 .foot-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 32px; margin-top: 56px; font-size: 0.9375rem; }
@@ -331,7 +334,7 @@ code { font-family: var(--code); font-size: 0.92em; }
   </div>
 </header>
 
-<section class="players" id="players" aria-labelledby="players-h" style="--field: var(--p1)">
+<section class="players" id="players" aria-labelledby="players-h" style="--field: var(--p1-deep)">
   <div class="copy">
     <h2 id="players-h"><span id="players-n">Two</span> players, one board</h2>
     <p>Take turns at one board, or open a lobby and play online, each at your own board, with an invite link and a chat.</p>
@@ -608,7 +611,7 @@ code { font-family: var(--code); font-size: 0.92em; }
   render();
 
   /* ---------- players: the control swaps the field colour and one word ---------- */
-  const WORDS = ["One", "Two", "Three", "Four"], FIELDS = ["var(--p0)", "var(--p1)", "var(--p2)", "var(--p3)"];
+  const WORDS = ["One", "Two", "Three", "Four"], FIELDS = ["var(--p0-deep)", "var(--p1-deep)", "var(--p2-deep)", "var(--p3-deep)"];
   const players = document.querySelector(".players");
   document.querySelectorAll(".count button").forEach((b) => b.addEventListener("click", () => {
     const n = +b.dataset.n;
