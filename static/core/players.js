@@ -137,10 +137,12 @@ lobby.onLobby((snap) => {
   lastSeats = seatKey;
 });
 lobby.onMessage((msg) => {
-  if (!msg || msg.kind !== "who" || msg.own || !msg.id) return;
+  // The sender as the server confirmed it - not the id inside the message,
+  // which anyone could set to someone else's and rename them.
+  if (!msg || msg.kind !== "who" || msg.own || !msg.from) return;
   const list = Array.isArray(msg.names) ? msg.names.map((n) => String(n || "").trim().slice(0, 14)) : [];
-  const before = JSON.stringify(peerNames[msg.id] || null);
-  peerNames[msg.id] = list;
+  const before = JSON.stringify(peerNames[msg.from] || null);
+  peerNames[msg.from] = list;
   if (!msg.reply) sayWho(true);
   if (JSON.stringify(list) !== before) { render(); if (changed) changed(); }
 });

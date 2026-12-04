@@ -6,6 +6,10 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org).
 
 - Online: a game state is only taken from the host or from the browser whose turn it
   is. A tab that fell behind can no longer overwrite the match for everyone.
+- Online: senders can no longer be forged. Every tab has a secret key; the server
+  derives the sender from it, only the host hands out seats, and nobody can rename
+  another player. **Hosting:** the lobby messages changed – deploy server and page
+  together; open lobbies end with the restart anyway, and open tabs need a reload.
 - The screen stays on while a game is open, so a tablet next to the board no longer
   goes dark mid-leg. Uses the Screen Wake Lock API where the browser offers it
   (https or localhost) and a tiny silent video elsewhere, such as a tablet opening

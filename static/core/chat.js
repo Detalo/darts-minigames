@@ -138,7 +138,9 @@ lobby.onMessage((msg) => {
   // can bring the other player's name – players.js has already taken it
   // over, because its module is loaded before this one. So redraw the header.
   if (msg.kind !== "chat") return head();
-  if (!msg.own) notePeerName(seatOf(msg), msg.name);
+  // A chat line names its seat itself; the name only counts for a seat the
+  // sender really owns - otherwise anyone could rename another player.
+  if (!msg.own && lobby.ownerOf(seatOf(msg)) === msg.from) notePeerName(seatOf(msg), msg.name);
   add(line(msg));
   head();
   if (msg.own || msg.replay) return;      // your own and replayed lines are no bother
@@ -187,11 +189,11 @@ function hello(id) {
   }, 3000));
 }
 lobby.onMessage((msg) => {
-  if (!msg || msg.kind !== "who" || !hellos.has(msg.id)) return;
-  clearTimeout(hellos.get(msg.id));
-  hellos.delete(msg.id);
+  if (!msg || msg.kind !== "who" || !hellos.has(msg.from)) return;
+  clearTimeout(hellos.get(msg.from));
+  hellos.delete(msg.from);
   // players.js has already taken over the name - its module runs first.
-  add(note(`${label(msg.id)} is here.`));
+  add(note(`${label(msg.from)} is here.`));
 });
 
 /* ---------- Controls ---------- */
