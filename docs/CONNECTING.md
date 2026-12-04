@@ -1,6 +1,14 @@
 # Connecting a board to Darts Minigames
 
-Darts Minigames runs on a server on the internet; your Autodarts board is at
+> **Running Darts Minigames yourself at home?** Then you need almost none of this.
+> Open the page over `http://` from that computer (`http://localhost:8080`, or
+> `http://<its address>:8080` from a tablet), choose
+> [option 1](#option-1--direct-nothing-else), enter your board's address, done.
+> Page and board are on the same network, so the browser talks to the board
+> directly – in any browser, without a prompt. The rest of this guide is for the
+> other case.
+
+Here Darts Minigames runs on a server on the internet; your Autodarts board is at
 home. There are several ways to bring the two together. **You only need one.**
 
 They all end in the same place: click **Board** in the bar, pick the option at the
@@ -102,7 +110,9 @@ forbidden.
 
 **Limits of this option:**
 
-* Firefox and Safari don't know this announcement. There it stays blocked.
+* Firefox and Safari don't know this announcement. When the page comes over
+  `https://`, it stays blocked there. (A page over `http://` from your own home
+  network has nothing to announce – see the note at the top.)
 * Browser and board must be on the **same network**. It won't work from your
   phone when you're out.
 * Chrome has reworked this permission several times already. It may be called
@@ -147,6 +157,13 @@ won't notice it while playing. If you have Python anyway, feel free to use it.
 The **bookmark** needs no file at all – it is the same deal, only the browser
 does the work instead of a script.
 
+**Where to get the files:** in the Board window, choose **Agent – download**. Every
+file is listed there with a short description, and the server fills in its own
+address as it hands the file out – that is the way to take. The links below point
+to the same files in this repository; they still carry the placeholder
+`https://darts.example.org`, so start them with `--server https://<your server>`
+(PowerShell: `-Server`), or use the Board window after all.
+
 **Common to all the others:** the address of this website is already in the
 script – it is filled in when you download it. All you enter is the address of
 your board. On start the agent shows a code; enter it in the Board window under
@@ -185,9 +202,9 @@ window throttles that.
 Clicking the bookmark a second time ends the connection, as does the **end**
 button in the display at the bottom right.
 
-**What's inside:** the readable text is at
-[/bridge.js](https://darts.example.org/bridge.js). The bookmark is exactly
-this text with the code filled in – nothing is loaded afterwards.
+**What's inside:** the readable text is [`static/bridge.js`](../static/bridge.js),
+and every server serves it at `/bridge.js`. The bookmark is exactly this text with
+the code and the server's address filled in – nothing is loaded afterwards.
 
 **If nothing happens:** some pages forbid their own scripts from contacting other
 addresses (Content Security Policy). Should the Board Manager do that, the
@@ -208,8 +225,8 @@ script uses `wget`.
 
    | File | | what for |
    |---|---|---|
-   | [agent.sh](https://darts.example.org/download/agent.sh) | required | The agent itself. Asks your board for its state and passes it on unchanged to Darts Minigames; start, stop and reset go back to the board. Shows the code on start. |
-   | [start-agent-shell.command](https://darts.example.org/download/start-agent-shell.command) | double-click, macOS | Starts `agent.sh` in Terminal. Not needed on Linux. |
+   | [agent.sh](../agent/agent.sh) | required | The agent itself. Asks your board for its state and passes it on unchanged to Darts Minigames; start, stop and reset go back to the board. Shows the code on start. |
+   | [start-agent-shell.command](../agent/start-agent-shell.command) | double-click, macOS | Starts `agent.sh` in Terminal. Not needed on Linux. |
 
 2. Start it:
 
@@ -246,8 +263,8 @@ fixed in shape that `sed` is enough.
 
    | File | | what for |
    |---|---|---|
-   | [agent.ps1](https://darts.example.org/download/agent.ps1) | required | The agent itself. Asks your board for its state four times a second and reports it to Darts Minigames; it passes start, stop and reset from the browser on to the board. Shows the code on start. |
-   | [start-agent.cmd](https://darts.example.org/download/start-agent.cmd) | recommended | Starts `agent.ps1` with a double-click. Without this file you have to type the command yourself (see below). |
+   | [agent.ps1](../agent/agent.ps1) | required | The agent itself. Asks your board for its state four times a second and reports it to Darts Minigames; it passes start, stop and reset from the browser on to the board. Shows the code on start. |
+   | [start-agent.cmd](../agent/start-agent.cmd) | recommended | Starts `agent.ps1` with a double-click. Without this file you have to type the command yourself (see below). |
 
    You'll also find them in the Board window: choose **Agent – download**, and the files
    are listed below with the same description.
@@ -303,8 +320,10 @@ trace.
 
 **What you need:** Windows (64-bit) and ~12 MB of space.
 
-1. Download
-   [darts-minigames-agent-windows.zip](https://darts.example.org/download/darts-minigames-agent-windows.zip).
+1. Download `darts-minigames-agent-windows.zip` from the Board window
+   (**Agent – download**). It is not in the repository: the operator builds it
+   once on the server with `tools/build-windows-package.sh`. If it is missing
+   there, use the PowerShell variant – it needs nothing either.
 2. **Extract it fully** – right-click → *Extract All*. Windows shows ZIP files
    like folders but doesn't extract them; started from there, the agent can't
    find its runtime. The starter tells you if that happens.
@@ -349,10 +368,10 @@ py -3 --version          # Windows
 
    | File | | what for |
    |---|---|---|
-   | [agent.py](https://darts.example.org/download/agent.py) | required | The agent itself. Reports the board's state to Darts Minigames and passes start, stop and reset back to the board. Shows the code on start. |
-   | [board.py](https://darts.example.org/download/board.py) | required | The connection to the Board Manager – a WebSocket client that notices every throw the instant it happens. `agent.py` loads it on start; if it is missing, the agent won't run. |
-   | [start-agent.command](https://darts.example.org/download/start-agent.command) | double-click, macOS | Starts `agent.py` in Terminal. |
-   | [start-agent-python.cmd](https://darts.example.org/download/start-agent-python.cmd) | double-click, Windows | Starts `agent.py` in the command prompt. Finds Python by itself (`py`, otherwise `python`) and tells you if there is none. |
+   | [agent.py](../agent/agent.py) | required | The agent itself. Reports the board's state to Darts Minigames and passes start, stop and reset back to the board. Shows the code on start. |
+   | [board.py](../agent/board.py) | required | The connection to the Board Manager – a WebSocket client that notices every throw the instant it happens. `agent.py` loads it on start; if it is missing, the agent won't run. |
+   | [start-agent.command](../agent/start-agent.command) | double-click, macOS | Starts `agent.py` in Terminal. |
+   | [start-agent-python.cmd](../agent/start-agent-python.cmd) | double-click, Windows | Starts `agent.py` in the command prompt. Finds Python by itself (`py`, otherwise `python`) and tells you if there is none. |
 
    `board.py` isn't optional, it is required – which is why it is in the list.
    You only need the starter for your own system.
@@ -454,7 +473,9 @@ variant: `start-agent-shell.command` or `start-agent.command`.
 
 ### Docker – for a NAS or Raspberry Pi
 
-No image of your own needed, the container fetches the files itself:
+No image of your own needed, the container fetches the files itself. Replace
+`https://darts.example.org` with the address of the Darts Minigames server you
+play on – then the downloaded agent already knows it:
 
 ```
 docker run -d --name darts-minigames-agent --restart unless-stopped \

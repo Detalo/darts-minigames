@@ -42,6 +42,12 @@ import { UI } from "../config.js";
 const stateSubs = [];
 const linkSubs = [];
 
+/* Does this page come over https? Only then can the browser get in the way
+   of a direct connection to the board (mixed content). Served over http from
+   the home network - the usual case when someone runs it at home - the page
+   reaches the board in every browser, without a prompt. */
+const SECURE = typeof location !== "undefined" && location.protocol === "https:";
+
 export const onState = (fn) => stateSubs.push(fn);
 export const onLink = (fn) => linkSubs.push(fn);
 
@@ -66,10 +72,12 @@ export const MODES = [
     placeholder: "192.168.0.10:3180",
     maxTarget: 64,
     hint: "The simplest way if you are on the same Wi-Fi as your board: "
-      + "this page asks the board directly. Nothing to download, nothing to "
-      + "start. Chrome and Edge ask once whether they may access devices on "
-      + "your home network – just allow it. Firefox and Safari cannot do this, "
-      + "so use one of the two agents there. "
+      + "this page asks the board directly. Nothing to download, nothing to start. "
+      + (SECURE
+        ? "Chrome and Edge ask once whether they may access devices on your "
+          + "home network – just allow it. Firefox and Safari cannot do this "
+          + "from an https page, so use the bookmark or an agent there. "
+        : "")
       + "Enter the address you use to open your board at home – "
       + "usually something like 192.168.0.10:3180.",
   },

@@ -7,6 +7,14 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org).
 - Tests: every game is played through with random darts for every number of
   players, plus rule tests for 501 and Halve It and tests for the server.
   GitHub runs them on every push and pull request.
+- README: a short guide by case – just try it, play at home with your board, or host
+  it for friends – plus the project page and a few screenshots.
+- Running it yourself at home: the guide and the Board window now say that "Direct"
+  works in every browser when the page comes over `http://` from your home network.
+  The Firefox/Safari warning only shows on an https page.
+- Connecting guide: the download links pointed at the placeholder address and led
+  nowhere on GitHub. They now point to the files in the repository, with a note on
+  where to get them with the right address filled in.
 - Player names are shown as text everywhere: a name like `<s>Tim` in an online lobby
   no longer turns into markup in the overlay or in the score tables of Halve It,
   Shanghai, Boccia, Quiz Pot, Block Party and Tic-Tac-Toe.
