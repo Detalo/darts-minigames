@@ -2,8 +2,11 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 2.1.0 – 2026-12-04
 
+- **Docker without the source:** the release comes with a `compose.yaml` that builds
+  straight from this version on GitHub – download it, `docker compose up -d`, done.
+  The `Dockerfile` is attached too.
 - Online: a game state is only taken from the host or from the browser whose turn it
   is. A tab that fell behind can no longer overwrite the match for everyone.
 - Online: senders can no longer be forged. Every tab has a secret key; the server
