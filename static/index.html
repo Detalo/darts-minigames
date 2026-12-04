@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darts Minigames</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Kopfzeile. Der Board-Zustand steht hier fest sichtbar und nicht erst hinter
+     einem Fenster – waehrend des Spiels will man ihn im Blick haben. -->
+<header class="topbar">
+  <span class="brand">
+    <svg class="brandMark" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.2" class="bm-ring"/>
+      <circle cx="12" cy="12" r="5.6" class="bm-mid"/>
+      <circle cx="12" cy="12" r="2.1" class="bm-bull"/>
+    </svg>
+    darts<b>minigames</b>
+  </span>
+
+  <button id="boardBtn" class="statusBtn" title="Board-Verbindung">
+    <span id="dot" class="dot off"></span>
+    <span id="statusText">getrennt</span>
+  </button>
+
+  <span id="lobbyTag" class="pill hidden">Online</span>
+
+  <!-- Zurueck in die laufende Partie. Steht zwischen zwei Abstandhaltern und
+       damit mittig; sichtbar nur in der Uebersicht, solange ein Spiel laeuft.
+       Verdrahtet in main.js. -->
+  <span class="spacer"></span>
+  <button id="resumeBtn" class="resume hidden"></button>
+  <span class="spacer"></span>
+
+  <nav class="tools">
+    <button id="homeBtn" class="ghost">Übersicht</button>
+    <button id="lobbyBtn" class="ghost" title="Lobby: Namen und Online-Spiel">Lobby</button>
+    <button id="soundBtn" class="ghost icon" title="Ton">♫</button>
+    <button id="settingsBtn" class="ghost icon" title="Einstellungen">⚙</button>
+  </nav>
+</header>
+
+<!-- Menue-Kacheln und Spielansichten erzeugt main.js aus den Modulen in games/. -->
+<main id="views">
+  <section id="menu" class="view">
+    <!-- Gruppen und Kacheln baut main.js aus games/index.js. -->
+    <div id="cards"></div>
+  </section>
+</main>
+
+<!-- Einstellungen: Felder und Verhalten stehen in core/settings.js. -->
+<div id="settings" class="modal">
+  <div class="modalBox wide">
+    <h2>Einstellungen</h2>
+    <p class="hint">Wirkt sofort und bleibt in diesem Browser gespeichert. Der laufende
+      Spielstand bleibt dabei erhalten.</p>
+    <div id="settingsBody"></div>
+    <div class="row modalRow">
+      <button id="settingsReset" class="ghost">Alles auf Standard</button>
+      <button id="settingsClose" class="close">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Autodarts-Board: Adresse, Zustand und Befehle. Verdrahtet in main.js. -->
+<div id="boardModal" class="modal">
+  <div class="modalBox boardBox">
+    <h2>Autodarts-Board</h2>
+    <p class="hint">Damit deine Würfe hier ankommen, muss diese Seite dein
+      Board erreichen können. Unten wählst du, auf welchem Weg – die
+      Wahl bleibt gespeichert.</p>
+
+    <!-- Der Weg zuerst, darunter sein Steckbrief: was hier gewaehlt wird,
+         bestimmt alles Weitere im Fenster. -->
+    <div class="boardField">
+      <label for="boardMode">Weg zum Board</label>
+      <select id="boardMode" title="Art der Anbindung"></select>
+      <p id="boardHelp" class="boardHelp"></p>
+    </div>
+
+    <!-- Adresse und Verbinden entfallen beim Weg "von Hand" – da gibt es
+         nichts zu verbinden. main.js blendet die Zeile dann aus. Die
+         Beschriftung kommt aus dem Weg (label in core/link.js): einmal
+         "Adresse des Boards", einmal "Agent-ID". -->
+    <div class="boardField" id="boardTargetRow">
+      <label for="boardIp" id="boardIpLabel">Adresse des Boards</label>
+      <div class="boardRow">
+        <input id="boardIp" placeholder="192.168.0.10:3180">
+        <button id="connectBtn">Verbinden</button>
+      </div>
+      <p id="boardWarn" class="hint warn hidden"></p>
+    </div>
+
+    <!-- Nur bei den Agenten belegt: Lesezeichen bzw. die Dateien dazu. -->
+    <div id="boardLinks" class="dlBox hidden"></div>
+
+    <!-- Fuss: was gerade anliegt, und die Befehle ans Board. -->
+    <div class="boardFoot" id="boardStatusRow">
+      <div class="boardRow status">
+        <span id="dot2" class="dot off"></span>
+        <span id="statusFull">getrennt</span>
+        <span class="spacer"></span>
+        <span id="throwCount" class="pill">0 Darts</span>
+      </div>
+      <div class="row modalRow boardCmds">
+        <button id="startBtn" class="ghost">Start</button>
+        <button id="stopBtn" class="ghost">Stop</button>
+        <button id="resetBtn" title="Takeout / Board zurücksetzen">Reset</button>
+      </div>
+    </div>
+
+    <button id="boardClose" class="close">Schließen</button>
+  </div>
+</div>
+
+<!-- Lobby: Spielernamen und das Online-Spiel. Bedienung in core/players.js.
+     Der Aufbau folgt der Frage, die man sich am Anfang stellt: "spielen wir zu
+     zweit hier oder gegeneinander ueber das Netz?" Erst danach kommt, was der
+     jeweilige Weg braucht – vorher steht nichts im Weg herum. -->
+<div id="players" class="modal">
+  <div class="modalBox">
+    <h2>Lobby</h2>
+
+    <!-- Schritt 1: die Wahl. Zwei Kacheln statt einer Auswahlliste – hier
+         entscheidet sich alles Weitere, das darf man sehen. -->
+    <div class="pick" id="modePick">
+      <button type="button" class="pickOpt" data-kind="local">
+        <b>Zu zweit an einem Board</b>
+        <span>Ihr steht nebeneinander und werft abwechselnd.</span>
+      </button>
+      <button type="button" class="pickOpt" data-kind="online">
+        <b>Online gegeneinander</b>
+        <span>Jeder wirft zu Hause auf sein eigenes Board.</span>
+      </button>
+    </div>
+
+    <!-- Schritt 2a: lokal – nur die zwei Namen. -->
+    <div id="localBox">
+      <label class="nameRow" id="row0"><span class="who p0"></span>
+        <input id="name0" maxlength="14" placeholder="Spieler A"></label>
+      <label class="nameRow" id="row1"><span class="who p1"></span>
+        <input id="name1" maxlength="14" placeholder="Spieler B"></label>
+    </div>
+
+    <!-- Schritt 2b: online. Online zaehlt nur der eigene Name – wie der andere
+         heisst, sagt seine Seite. Darunter steht entweder, wie man zusammen-
+         kommt (waysBox), oder woran man gerade ist (liveBox). -->
+    <div id="onlineBox" class="hidden">
+      <label class="nameRow" id="rowMe"><span id="whoMe" class="who p0"></span>
+        <input id="nameMe" maxlength="14" placeholder="Dein Name"></label>
+
+      <div id="waysBox" class="ways">
+        <div class="way">
+          <h3>Du lädst ein</h3>
+          <p class="hint">Du bist Spieler A und wählst die Spiele aus.</p>
+          <button id="lobbyOpen">Lobby eröffnen</button>
+        </div>
+        <div class="way">
+          <h3>Du wurdest eingeladen</h3>
+          <p class="hint">Code vom Gastgeber eintragen – oder einfach seinen Link öffnen.</p>
+          <div class="boardRow">
+            <input id="joinCode" maxlength="16" placeholder="Code" autocapitalize="characters"
+                   autocomplete="off" spellcheck="false">
+            <button id="joinGo">Beitreten</button>
+          </div>
+        </div>
+      </div>
+      <p id="joinState" class="hint warn hidden"></p>
+
+      <!-- Verbunden: Code gross, Status in einem Satz. -->
+      <div id="liveBox" class="hidden">
+        <div class="codeCard">
+          <span class="lbl">Euer Code</span>
+          <b id="lobbyCode"></b>
+          <div class="codeBtns">
+            <button id="lobbyCopy" class="ghost">Code kopieren</button>
+            <button id="lobbyLink" class="ghost">Einladungslink kopieren</button>
+          </div>
+        </div>
+        <p class="lobbyStatus"><span id="lobbyDot" class="dot off"></span>
+          <span id="lobbyState"></span></p>
+      </div>
+    </div>
+
+    <div class="row modalRow">
+      <button id="namesSave">Fertig</button>
+      <button id="lobbyLeave" class="ghost hidden">Lobby verlassen</button>
+    </div>
+  </div>
+</div>
+
+<div id="rules" class="modal">
+  <div class="modalBox">
+    <h2 id="rulesTitle">Regeln</h2>
+    <div id="rulesBody"></div>
+    <button id="rulesClose" class="close">Schließen</button>
+  </div>
+</div>
+
+<!-- Chat. Liegt bewusst ausserhalb der Fenster: die Sprechblase bleibt waehrend
+     des Spiels erreichbar und verdeckt die Scheibe nicht. Sichtbar nur, solange
+     man online ist – Verhalten in core/chat.js. -->
+<div id="chat" class="chat hidden">
+  <!-- Eingehende Nachrichten poppen hier auf, solange das Fenster zu ist. Ohne
+       das bliebe waehrend des Spiels nur die kleine Zahl an der Blase, und die
+       sieht niemand, der gerade auf die Scheibe schaut. -->
+  <div id="chatPops" class="chatPops" aria-live="polite"></div>
+  <div id="chatPanel" class="chatPanel" role="dialog" aria-label="Chat">
+    <header class="chatHead">
+      <span id="chatPeer">Chat</span>
+      <span class="spacer"></span>
+      <button id="chatClose" class="ghost icon" title="Chat schließen" aria-label="Chat schließen">×</button>
+    </header>
+    <div id="chatLog" class="chatLog" aria-live="polite"></div>
+    <form id="chatForm" class="chatForm">
+      <input id="chatText" maxlength="400" placeholder="Nachricht …"
+             autocomplete="off" aria-label="Nachricht">
+      <button id="chatSend" title="Senden" aria-label="Senden">➤</button>
+    </form>
+  </div>
+  <!-- Zwei Zeichen uebereinander: zu zeigt die Sprechblase, offen das Kreuz.
+       Welches zu sehen ist, entscheidet .chat.open im Stylesheet. -->
+  <button id="chatBubble" class="chatBubble" title="Chat" aria-label="Chat" aria-expanded="false">
+    <svg class="ic1" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.4 0-2.7-.33-3.86-.92L3 21l1.92-5.64A8.5 8.5 0 1 1 21 11.5z"/>
+    </svg>
+    <svg class="ic2" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M18.3 5.71 12 12.01l-6.3-6.3-1.41 1.41 6.3 6.3-6.3 6.3 1.41 1.41 6.3-6.3 6.3 6.3 1.41-1.41-6.3-6.3 6.3-6.3z"/>
+    </svg>
+    <span id="chatBadge" class="chatBadge hidden">0</span>
+  </button>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>

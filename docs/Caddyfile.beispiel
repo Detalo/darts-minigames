@@ -1,0 +1,19 @@
+# Beispiel fuer Weg 4 aus ANBINDUNG.md: TLS vor den Autodarts-Board-Manager.
+#
+# Laeuft im Heimnetz, neben oder auf dem Autodarts-Rechner. Das Zertifikat holt
+# Caddy per DNS-01, deshalb muss von aussen nichts erreichbar sein.
+#
+#   caddy run --config Caddyfile.beispiel
+#
+# Voraussetzung: ein A-Record board.deinedomain.de -> lokale IP des Boards,
+# und ein Caddy-Build mit dem DNS-Modul deines Anbieters.
+
+board.deinedomain.de {
+	tls {
+		dns <dein-dns-anbieter> <api-token>
+	}
+
+	# Der Board-Manager erlaubt von sich aus jede Herkunft; falls du es enger
+	# ziehen willst, hier setzen statt beim Board.
+	reverse_proxy 192.168.0.10:3180
+}
