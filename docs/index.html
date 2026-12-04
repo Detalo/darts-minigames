@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darts Minigames: 30 darts games for your browser</title>
+<meta name="description" content="Thirty darts games in the browser, from 501 and Shanghai to Paint Battle, Snooker and Zombies. With an Autodarts board or just your mouse, for one to four players, at one board or online. Free, open source, self-hosted.">
+<link rel="canonical" href="https://detalo.github.io/darts-minigames/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Darts Minigames: 30 darts games for your browser">
+<meta property="og:description" content="501, Shanghai, Paint Battle, Snooker, Zombies and 25 more. With an Autodarts board or your mouse, one to four players.">
+<meta property="og:url" content="https://detalo.github.io/darts-minigames/">
+<meta property="og:image" content="https://detalo.github.io/darts-minigames/images/game.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0f1117">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/Fredoka.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: "Fredoka"; font-weight: 400 600; font-style: normal; font-display: swap; src: url(fonts/Fredoka.woff2) format("woff2"); }
+
+:root {
+  /* the app's own tokens (static/style.css, static/config.js) */
+  --bg: #0f1117;
+  --surface: #1b1e27;
+  --surface-2: #2a3140;
+  --ink: #e8eaf0;
+  --soft: #9aa3b8;
+  --acc: #4ea1ff;
+  --acc-press: #6db3ff;
+  --on-bright: #0f1117;
+  --p0: #4ea1ff; --p1: #f0b429; --p2: #e05ad8; --p3: #34d1bf;
+  --red: #c8202a; --green: #1e8f4e; --cream: #e9dbb8; --black: #1d1d1d;
+
+  --face: "Fredoka", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  --code: ui-monospace, "SF Mono", Consolas, Menlo, monospace; /* taste-skill-ignore: only the real commands */
+
+  --step-small: 0.9375rem;
+  --step-body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --step-lead: clamp(1.25rem, 1.1rem + 0.7vw, 1.75rem);
+  --step-head: clamp(2.25rem, 1.4rem + 3.4vw, 4.5rem);
+  --step-hero: clamp(2.75rem, 1.2rem + 5.2vw, 6.25rem);
+
+  --margin: clamp(20px, 2.6vw, 40px);
+  --section: clamp(112px, 12vw, 200px);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 var(--step-body)/1.5 var(--face); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+h1, h2, h3 { font-weight: 600; margin: 0; letter-spacing: -0.025em; line-height: 1.02; text-wrap: balance; }
+p { margin: 0; max-width: 60ch; }
+code { font-family: var(--code); font-size: 0.92em; }
+:focus-visible { outline: 3px solid var(--acc); outline-offset: 3px; border-radius: 999px; }
+::selection { background: var(--p1); color: var(--on-bright); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- one button shape for the whole page: the pill of the app ---------- */
+.btn { display: inline-flex; align-items: center; gap: 0.55em; min-height: 52px; padding: 0 1.4em; border: 0; border-radius: 999px;
+  background: var(--acc); color: var(--on-bright); font: 600 var(--step-body)/1 var(--face); text-decoration: none; cursor: pointer;
+  transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+.btn svg { width: 1.05em; height: 1.05em; transition: transform 200ms var(--ease-out); }
+.btn:active { transform: scale(0.97); }
+.btn.quiet { background: var(--surface-2); color: var(--ink); }
+.textlink { font-weight: 500; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); transition: text-decoration-color 160ms ease; }
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover { background: var(--acc-press); }
+  .btn.quiet:hover { background: #354055; }
+  .btn:hover svg { transform: translateY(2px); }
+  .textlink:hover { text-decoration-color: currentColor; }
+}
+
+/* ---------- nav ---------- */
+.nav { position: absolute; inset: 0 0 auto 0; z-index: 5; display: flex; align-items: center; gap: 28px; padding: 22px var(--margin); }
+.mark { display: inline-flex; align-items: center; gap: 10px; font-size: 1.3rem; font-weight: 600; letter-spacing: -0.02em; text-decoration: none; margin-right: auto; }
+.mark svg { width: 30px; height: 30px; transition: transform 400ms var(--ease-out); }
+.mark b { color: var(--acc); font-weight: 600; }
+.nav ul { display: flex; gap: 26px; list-style: none; margin: 0; padding: 0; font-weight: 500; }
+.nav ul a { text-decoration: none; padding: 10px 0; display: inline-block; transition: color 160ms ease; }
+@media (hover: hover) and (pointer: fine) { .nav ul a:hover { color: var(--acc); } .mark:hover svg { transform: rotate(18deg); } }
+
+/* ---------- hero: the board, enormous, cropped by the screen ---------- */
+.hero { position: relative; min-height: 100svh; overflow: hidden; display: grid; grid-template-columns: minmax(0, 50%) 1fr; }
+.hero-copy { position: relative; z-index: 2; padding: clamp(120px, 17vh, 190px) 0 72px var(--margin); display: flex; flex-direction: column; gap: 28px; }
+.hero h1 { font-size: clamp(2.75rem, 1.2rem + 4.6vw, 5.5rem); max-width: 8em; }
+.lead { font-size: var(--step-lead); line-height: 1.35; max-width: 24em; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; }
+.meta { font-size: var(--step-small); color: var(--soft); }
+.board { position: absolute; z-index: 1; width: min(122vh, 77vw); aspect-ratio: 1; right: calc(min(122vh, 77vw) * -0.3); top: calc(50% - min(122vh, 77vw) * 0.38); }
+.board-svg { width: 100%; height: 100%; display: block; touch-action: manipulation; }
+.board-svg text { font: 600 0.088px/1 var(--face); fill: #8b93a7; text-anchor: middle; dominant-baseline: central; }
+.js .board-svg { cursor: crosshair; }
+.splat { transform-box: fill-box; transform-origin: center; animation: splat 420ms var(--ease-out) both; }
+@keyframes splat { from { transform: scale(0.35); opacity: 0; } to { transform: scale(1); opacity: 0.82; } }
+.dart { transform-box: fill-box; transform-origin: center; animation: pop 260ms var(--ease-out) both; }
+.dart circle { fill: #fff; stroke: #12141a; stroke-width: 0.012; }
+.dart text { font: 600 0.05px/1 var(--face); fill: #12141a; }
+@keyframes pop { from { transform: scale(0.4); } to { transform: scale(1); } }
+
+/* the app's own visit panel, as it looks in a game */
+.visit { display: none; width: min(100%, 420px); padding: 18px; border-radius: 22px; background: var(--surface); }
+.js .visit { display: block; }
+.visit .who { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: var(--step-small); color: var(--soft); }
+.visit .who b { color: var(--p); font-size: var(--step-body); font-weight: 600; transition: color 200ms ease; }
+.visit .boxes { display: grid; grid-template-columns: repeat(3, 1fr) 1.2fr; gap: 8px; margin-top: 12px; }
+.visit .box { display: grid; place-items: center; min-height: 72px; border-radius: 14px; background: var(--bg); padding: 8px 4px; text-align: center; }
+.visit .box b { font-size: 1.7rem; line-height: 1; font-weight: 600; }
+.visit .box small { font-size: 0.8125rem; color: var(--soft); }
+.visit .box.sum { background: var(--surface-2); }
+.visit .box.new b { animation: pop 260ms var(--ease-out) both; }
+.visit .help { margin-top: 12px; font-size: var(--step-small); color: var(--soft); display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.visit button { font: 500 var(--step-small)/1 var(--face); color: var(--ink); background: var(--surface-2); border: 0; border-radius: 999px; padding: 10px 16px; min-height: 40px; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+.visit button:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) { .visit button:hover { background: #354055; } }
+
+/* ---------- players: one control, blown up ---------- */
+.players { position: relative; height: 92svh; min-height: 620px; overflow: hidden; background: var(--field, var(--p1)); color: var(--on-bright); transition: background-color 320ms ease; }
+.players .copy { position: relative; z-index: 2; padding: clamp(56px, 8vh, 96px) var(--margin) 0; max-width: 34em; display: grid; gap: 16px; }
+.players h2 { font-size: var(--step-head); }
+.players .copy p { font-size: var(--step-lead); line-height: 1.35; max-width: 22em; }
+.count { position: absolute; right: -7%; bottom: 9%; font-size: clamp(56px, 8.4vw, 132px); display: flex; align-items: center; gap: 0.35em; padding: 0.35em 0.4em 0.35em 0.6em; border-radius: 999px; background: rgba(15, 17, 23, 0.9); color: var(--ink); }
+.count .lbl { font-weight: 500; letter-spacing: -0.02em; margin-right: 0.2em; }
+.count button { width: 1.6em; height: 1.6em; border-radius: 50%; border: 0; background: transparent; color: var(--ink); font: 600 1em/1 var(--face); cursor: pointer; transition: transform 160ms var(--ease-out), background-color 200ms ease, color 200ms ease; }
+.count button[aria-pressed="true"] { background: var(--field); color: var(--on-bright); }
+.count button:active { transform: scale(0.95); }
+@media (hover: hover) and (pointer: fine) { .count button:not([aria-pressed="true"]):hover { background: #2a3140; } }
+
+/* ---------- the games: four folders, one per group, in the player colours ---------- */
+.games { padding: var(--section) 0 0; }
+.games > h2 { font-size: var(--step-head); padding: 0 var(--margin); max-width: 12em; }
+.games > p { padding: 20px var(--margin) 0; font-size: var(--step-lead); line-height: 1.35; max-width: 30em; }
+.folders { margin-top: clamp(56px, 7vw, 104px); }
+.folder { position: relative; background: var(--c); color: var(--on-bright); padding: 40px var(--margin) clamp(56px, 6vw, 88px); margin-top: -28px; }
+.folder:first-child { margin-top: 0; }
+.folder .tab { position: absolute; bottom: calc(100% - 1px); left: var(--tab-x); height: 56px; padding: 0 44px; display: flex; align-items: center; gap: 12px; background: var(--c);
+  font-size: 1.25rem; letter-spacing: -0.01em; clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 100%, 0 100%); }
+.folder .tab span { font-weight: 500; opacity: 0.75; }
+.folder .inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(28px, 4vw, 72px); align-items: start; }
+.folder .hint { font-size: var(--step-lead); line-height: 1.3; max-width: 22em; margin-bottom: 22px; }
+.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rows button { width: 100%; display: grid; grid-template-columns: minmax(8.5em, auto) 1fr; gap: 4px 18px; align-items: baseline; text-align: left; padding: 12px 16px; border: 0; border-radius: 16px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background-color 200ms ease, opacity 240ms ease; }
+.rows b { font-size: 1.3rem; font-weight: 600; letter-spacing: -0.01em; }
+.rows span { font-size: var(--step-body); line-height: 1.4; }
+.rows button[aria-current="true"] { background: rgba(15, 17, 23, 0.12); }
+.rows:hover button:not(:hover), .rows:focus-within button:not(:focus-visible):not(:hover) { opacity: 0.55; }
+.rows:hover button:hover { opacity: 1; }
+.preview { position: sticky; top: 24px; margin: 0; }
+.shot { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 22px; background: var(--bg); }
+.shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 240ms ease; animation: drift 14s ease-in-out infinite alternate; }
+.shot img.out { opacity: 0; }
+@keyframes drift { from { transform: scale(1); } to { transform: scale(1.045); } }
+.preview figcaption { margin-top: 12px; font-size: var(--step-small); font-weight: 500; }
+.f0 { --c: var(--p0); --tab-x: var(--margin); }
+.f1 { --c: var(--p1); --tab-x: 26%; }
+.f2 { --c: var(--p2); --tab-x: 50%; }
+.f3 { --c: var(--p3); --tab-x: 72%; }
+
+/* ---------- sentences with switches ---------- */
+.feats { padding-top: var(--section); }
+.feats > h2 { font-size: var(--step-head); padding: 0 var(--margin) clamp(40px, 5vw, 72px); }
+.feat { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; min-height: 20vh; padding: 28px var(--margin); color: var(--soft); transition: background-color 280ms ease, color 280ms ease; }
+.feat .say { font-size: clamp(1.5rem, 1rem + 1.6vw, 2.25rem); line-height: 1.15; letter-spacing: -0.015em; font-weight: 500; max-width: 26em; }
+.feat .then { display: block; max-height: 0; overflow: hidden; opacity: 0; font-size: var(--step-body); line-height: 1.45; font-weight: 400; letter-spacing: 0; max-width: 60ch; transition: max-height 320ms var(--ease-out), opacity 240ms ease, margin 320ms var(--ease-out); }
+.feat.on { background: var(--on); color: var(--on-ink); }
+.feat.on .then { max-height: 6em; opacity: 1; margin-top: 10px; }
+.switch { position: relative; width: 2.3em; height: 1.3em; flex: none; border: 0; border-radius: 999px; background: var(--surface-2); cursor: pointer; font-size: clamp(1.5rem, 1rem + 1.6vw, 2.25rem); padding: 0; transition: background-color 200ms ease; }
+.switch::after { content: ""; position: absolute; top: 0.15em; left: 0.15em; width: 1em; height: 1em; border-radius: 50%; background: var(--ink); transition: transform 240ms var(--ease-out); }
+.switch[aria-checked="true"] { background: var(--on-bright); }
+.switch[aria-checked="true"]::after { transform: translateX(1em); background: var(--on); }
+.switch:active::after { width: 1.15em; }
+.feat:nth-of-type(1) { --on: var(--green); --on-ink: #fff; }
+.feat:nth-of-type(2) { --on: var(--p0); --on-ink: var(--on-bright); }
+.feat:nth-of-type(3) { --on: var(--p1); --on-ink: var(--on-bright); }
+.feat:nth-of-type(4) { --on: var(--p2); --on-ink: var(--on-bright); }
+.feat:nth-of-type(5) { --on: var(--red); --on-ink: #fff; }
+
+/* ---------- getting it running: drag through the stages ---------- */
+.run { margin-top: var(--section); display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; min-height: 88svh; }
+.run .clause { grid-column: 1; grid-row: 1; padding: clamp(48px, 7vh, 88px) var(--margin) 40px; background: var(--surface); }
+.run h2 { font-size: clamp(2.25rem, 1.2rem + 3.6vw, 4.75rem); max-width: 7.5em; transition: opacity 200ms ease; }
+.run .clause p { margin-top: 22px; font-size: var(--step-lead); line-height: 1.35; max-width: 20em; transition: opacity 200ms ease; }
+.run .stage { grid-column: 2; grid-row: 1; display: grid; place-items: center; padding: 48px var(--margin); background: var(--green); }
+.run .frag { width: min(100%, 540px); font-size: 1.12rem; transition: opacity 200ms ease, transform 200ms var(--ease-out); }
+.run .frag[hidden] { display: none; }
+.run .rail { grid-column: 1 / -1; grid-row: 2; padding: 28px var(--margin) 32px; background: var(--surface); }
+.run input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: transparent; cursor: pointer; margin: 0; }
+.run input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: linear-gradient(to right, var(--ink) var(--pct, 0%), var(--surface-2) var(--pct, 0%)); } /* taste-skill-ignore: a two-stop fill, the track's passed part */
+.run input[type="range"]::-moz-range-track { height: 8px; border-radius: 999px; background: var(--surface-2); }
+.run input[type="range"]::-moz-range-progress { height: 8px; border-radius: 999px; background: var(--ink); }
+.run input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; margin-top: -12px; border-radius: 50%; background: var(--acc); border: 0; transition: transform 160ms var(--ease-out); }
+.run input[type="range"]::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%; background: var(--acc); border: 0; }
+.run input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.12); }
+.stops { display: grid; grid-template-columns: repeat(4, 1fr); margin: 10px 0 0; padding: 0; list-style: none; font-size: var(--step-small); color: var(--soft); }
+.stops li:nth-child(2) { text-align: center; transform: translateX(-17%); }
+.stops li:nth-child(3) { text-align: center; transform: translateX(17%); }
+.stops li:last-child { text-align: right; }
+.stops li.now { color: var(--ink); font-weight: 600; }
+/* fragments of the real interface */
+[data-ui] { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.term { background: var(--bg); border-radius: 18px; padding: 26px 28px; font-size: 1.05rem; line-height: 1.7; color: #c3cad9; }
+.term code { display: block; white-space: pre-wrap; }
+.term .cmd { color: var(--ink); }
+.term .ok { color: #3ecf7a; }
+.tiles { background: var(--bg); border-radius: 18px; padding: 18px; }
+.tiles .addr { background: var(--surface); border-radius: 999px; padding: 9px 16px; font-size: 0.875rem; color: #c3cad9; margin-bottom: 16px; }
+.tiles .grp { font-size: 1rem; font-weight: 600; color: var(--ink); margin: 2px 4px 10px; }
+.tiles .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tiles .tile { background: var(--surface); border-radius: 12px; padding: 14px; color: var(--ink); }
+.tiles .tile b { display: block; font-size: 1rem; }
+.tiles .tile small { font-size: 0.8125rem; color: #8b93a7; }
+.tiles .tile.hot { background: #1e2635; box-shadow: inset 0 0 0 2px var(--acc); /* taste-skill-ignore: the app UI ring */ }
+.win { background: var(--bg); border-radius: 18px; padding: 18px; color: var(--ink); }
+.win .ttl { font-weight: 600; font-size: 1.05rem; margin: 2px 4px 12px; }
+.win .opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; font-size: 0.95rem; color: #c3cad9; }
+.win .opt i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 2px #4a5368; flex: none; } /* taste-skill-ignore: the app UI ring */
+.win .opt.on { background: #1e2635; color: var(--ink); }
+.win .opt.on i { box-shadow: inset 0 0 0 5px var(--acc); /* taste-skill-ignore: the app UI ring */ }
+.win .field { margin: 10px 14px 4px; background: var(--surface); border-radius: 10px; padding: 11px 13px; font-size: 0.95rem; }
+.win .state { display: flex; align-items: center; gap: 8px; margin: 12px 14px 2px; font-size: 0.875rem; color: #3ecf7a; }
+.win .state::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.run .frag .shot { width: 100%; }
+
+/* ---------- start it: a sentence with a blank ---------- */
+.start { padding: var(--section) var(--margin); }
+.start h2 { font-size: clamp(2.25rem, 1rem + 4.4vw, 5.5rem); max-width: 13em; }
+.start .cmd { display: inline-flex; align-items: center; gap: 0.25em; vertical-align: baseline; padding: 0.02em 0.1em 0.02em 0.4em; border-radius: 999px; background: var(--surface); font-weight: 500; letter-spacing: 0; }
+.start .cmd code { font-size: 0.62em; }
+.start .copy { font: 600 0.42em/1 var(--face); letter-spacing: 0; color: var(--on-bright); background: var(--p1); border: 0; border-radius: 999px; padding: 0.55em 0.9em; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+.start .copy:active { transform: scale(0.95); }
+@media (hover: hover) and (pointer: fine) { .start .copy:hover { background: #f5c552; } }
+.start p { margin-top: 28px; font-size: var(--step-body); max-width: 38em; }
+.start .actions { margin-top: 32px; }
+
+/* ---------- footer: the mark, built large ---------- */
+.foot { background: var(--surface); padding: clamp(56px, 7vw, 96px) var(--margin) 32px; }
+.blocks { display: flex; gap: 4px; align-items: flex-end; height: 34svh; min-height: 200px; }
+.blocks span { flex: 1; display: grid; place-items: end center; padding-bottom: 0.12em; border-radius: 14px 14px 0 0; background: var(--c); color: var(--surface);
+  font-size: clamp(1.75rem, 5.6vw, 6.5rem); font-weight: 600; line-height: 1; transform-origin: bottom; }
+.blocks .gap { flex: 0.35; background: transparent; }
+.foot-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 32px; margin-top: 56px; font-size: 0.9375rem; }
+.foot-cols h3 { font-size: 1rem; letter-spacing: 0; margin-bottom: 10px; }
+.foot-cols ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.foot-cols a { text-decoration: none; display: inline-block; padding: 5px 0; transition: color 160ms ease; }
+@media (hover: hover) and (pointer: fine) { .foot-cols a:hover { color: var(--acc); } }
+.foot-cols p { color: var(--soft); line-height: 1.55; }
+.foot-last { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 48px; font-size: 0.9375rem; color: var(--soft); }
+.foot-last .btn { min-height: 44px; font-size: 0.9375rem; }
+
+/* ---------- entrances ---------- */
+.js [data-rise] { opacity: 0; transform: translateY(24px); transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out); transition-delay: calc(var(--i, 0) * 80ms); }
+.js [data-rise].in { opacity: 1; transform: none; }
+.js .blocks span { transform: scaleY(0.2); opacity: 0; transition: transform 700ms var(--ease-out), opacity 400ms ease; transition-delay: calc(var(--i, 0) * 45ms); }
+.js .blocks.in span { transform: none; opacity: 1; }
+.js .board { opacity: 0; transform: translateX(6%) rotate(-9deg); transition: opacity 700ms ease, transform 1100ms var(--ease-out); }
+.js .board.in { opacity: 1; transform: none; }
+
+/* ---------- phone ---------- */
+@media (max-width: 860px) {
+  .nav ul li:not(:last-child) { display: none; }
+  .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .hero-copy { padding: 104px var(--margin) 0; gap: 22px; }
+  .board { position: relative; width: 128vw; right: auto; top: auto; margin: 8px 0 -34vw 2vw; }
+  .visit { width: 100%; }
+  .players { height: 86svh; }
+  .count { right: auto; left: var(--margin); bottom: 7%; font-size: 10.5vw; }
+  .count .lbl { display: none; }
+  .folder .inner { grid-template-columns: 1fr; }
+  .folder .tab { left: var(--tab-m); height: 44px; padding: 0 30px; font-size: 1.05rem; }
+  .f0 { --tab-m: var(--margin); } .f1 { --tab-m: 30%; } .f2 { --tab-m: 12%; } .f3 { --tab-m: 44%; }
+  .preview { position: relative; top: 0; order: -1; }
+  .rows button { grid-template-columns: 1fr; padding: 12px 10px; min-height: 44px; }
+  .feat { min-height: 132px; }
+  .feat .say { font-size: clamp(1.25rem, 5.4vw, 1.6rem); }
+  .switch { font-size: 1.5rem; }
+  .run { grid-template-columns: 1fr; grid-template-rows: auto auto auto; min-height: 0; }
+  .run .stage { grid-column: 1; grid-row: 1; min-height: 46svh; padding: 32px var(--margin); }
+  .run .clause { grid-column: 1; grid-row: 2; padding-top: 32px; padding-bottom: 8px; }
+  .run .rail { grid-row: 3; padding-bottom: 48px; }
+  .run h2 { font-size: 9vw; }
+  .start h2 { font-size: 10vw; }
+  .blocks { height: 22svh; min-height: 150px; flex-wrap: wrap; align-content: flex-end; }
+  .blocks span { font-size: 5.6vw; border-radius: 8px 8px 0 0; }
+  .foot-cols { grid-template-columns: 1fr 1fr; }
+  .foot-cols .about { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
+  .js [data-rise], .js .board, .js .blocks span { opacity: 1; transform: none; }
+}
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Main">
+  <a class="mark" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#1e8f4e"/><circle cx="16" cy="16" r="12" fill="#1d1d1d"/><circle cx="16" cy="16" r="8.5" fill="#c8202a"/><circle cx="16" cy="16" r="6.5" fill="#e9dbb8"/><circle cx="16" cy="16" r="3" fill="#1e8f4e"/><circle cx="16" cy="16" r="1.4" fill="#c8202a"/></svg><span>darts <b>minigames</b></span></a>
+  <ul>
+    <li><a href="#games">Games</a></li>
+    <li><a href="#features">What it does</a></li>
+    <li><a href="#run">Get it running</a></li>
+    <li><a href="https://github.com/Detalo/darts-minigames">GitHub</a></li>
+  </ul>
+</nav>
+
+<main id="top">
+<header class="hero">
+  <div class="hero-copy">
+    <h1>Thirty games, one dartboard</h1>
+    <p class="lead">From 501 and Shanghai to Paint Battle, Snooker and Zombies. In the browser, with an Autodarts board or just your mouse.</p>
+    <div class="actions">
+      <a class="btn" href="https://github.com/Detalo/darts-minigames/releases/latest">Download it
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M10 3v12M4.5 9.5 10 15l5.5-5.5M3 18h14"/></svg></a>
+      <a class="textlink" href="https://github.com/Detalo/darts-minigames">Source on GitHub</a>
+    </div>
+    <p class="meta">Free and open source (MIT). One to four players, at one board or online.</p>
+    <div class="visit" data-ui aria-live="polite">
+      <div class="who"><b id="v-who" style="--p: var(--p0)">Player A to throw</b><span id="v-left">3 darts left</span></div>
+      <div class="boxes">
+        <div class="box" id="v-0"><b>–</b><small>dart 1</small></div>
+        <div class="box" id="v-1"><b>–</b><small>dart 2</small></div>
+        <div class="box" id="v-2"><b>–</b><small>dart 3</small></div>
+        <div class="box sum"><b id="v-sum">0</b><small>this visit</small></div>
+      </div>
+      <div class="help"><span>Click the board: every dart splashes paint, like in Paint Battle.</span><button type="button" id="v-auto">Throw for me</button></div>
+    </div>
+  </div>
+  <div class="board" aria-label="A dartboard you can throw at">
+<svg class="board-svg" viewBox="-1.3 -1.3 2.6 2.6" aria-hidden="true"><g class="face"><circle r="1.3" fill="#0f1117"/><path fill="#1d1d1d" d="M-0.0910 -0.5748A0.582 0.582 0 0 1 0.0910 -0.5748L0.0146 -0.0923A0.0935 0.0935 0 0 0 -0.0146 -0.0923Z"/><path fill="#c8202a" d="M-0.0984 -0.6213A0.629 0.629 0 0 1 0.0984 -0.6213L0.0910 -0.5748A0.582 0.582 0 0 0 -0.0910 -0.5748Z"/><path fill="#1d1d1d" d="M-0.1491 -0.9413A0.953 0.953 0 0 1 0.1491 -0.9413L0.0984 -0.6213A0.629 0.629 0 0 0 -0.0984 -0.6213Z"/><path fill="#c8202a" d="M-0.1564 -0.9877A1.0 1.0 0 0 1 0.1564 -0.9877L0.1491 -0.9413A0.953 0.953 0 0 0 -0.1491 -0.9413Z"/><text x="0.000" y="-1.150">20</text><path fill="#e9dbb8" d="M0.0910 -0.5748A0.582 0.582 0 0 1 0.2642 -0.5186L0.0424 -0.0833A0.0935 0.0935 0 0 0 0.0146 -0.0923Z"/><path fill="#1e8f4e" d="M0.0984 -0.6213A0.629 0.629 0 0 1 0.2856 -0.5604L0.2642 -0.5186A0.582 0.582 0 0 0 0.0910 -0.5748Z"/><path fill="#e9dbb8" d="M0.1491 -0.9413A0.953 0.953 0 0 1 0.4327 -0.8491L0.2856 -0.5604A0.629 0.629 0 0 0 0.0984 -0.6213Z"/><path fill="#1e8f4e" d="M0.1564 -0.9877A1.0 1.0 0 0 1 0.4540 -0.8910L0.4327 -0.8491A0.953 0.953 0 0 0 0.1491 -0.9413Z"/><text x="0.355" y="-1.094">1</text><path fill="#1d1d1d" d="M0.2642 -0.5186A0.582 0.582 0 0 1 0.4115 -0.4115L0.0661 -0.0661A0.0935 0.0935 0 0 0 0.0424 -0.0833Z"/><path fill="#c8202a" d="M0.2856 -0.5604A0.629 0.629 0 0 1 0.4448 -0.4448L0.4115 -0.4115A0.582 0.582 0 0 0 0.2642 -0.5186Z"/><path fill="#1d1d1d" d="M0.4327 -0.8491A0.953 0.953 0 0 1 0.6739 -0.6739L0.4448 -0.4448A0.629 0.629 0 0 0 0.2856 -0.5604Z"/><path fill="#c8202a" d="M0.4540 -0.8910A1.0 1.0 0 0 1 0.7071 -0.7071L0.6739 -0.6739A0.953 0.953 0 0 0 0.4327 -0.8491Z"/><text x="0.676" y="-0.930">18</text><path fill="#e9dbb8" d="M0.4115 -0.4115A0.582 0.582 0 0 1 0.5186 -0.2642L0.0833 -0.0424A0.0935 0.0935 0 0 0 0.0661 -0.0661Z"/><path fill="#1e8f4e" d="M0.4448 -0.4448A0.629 0.629 0 0 1 0.5604 -0.2856L0.5186 -0.2642A0.582 0.582 0 0 0 0.4115 -0.4115Z"/><path fill="#e9dbb8" d="M0.6739 -0.6739A0.953 0.953 0 0 1 0.8491 -0.4327L0.5604 -0.2856A0.629 0.629 0 0 0 0.4448 -0.4448Z"/><path fill="#1e8f4e" d="M0.7071 -0.7071A1.0 1.0 0 0 1 0.8910 -0.4540L0.8491 -0.4327A0.953 0.953 0 0 0 0.6739 -0.6739Z"/><text x="0.930" y="-0.676">4</text><path fill="#1d1d1d" d="M0.5186 -0.2642A0.582 0.582 0 0 1 0.5748 -0.0910L0.0923 -0.0146A0.0935 0.0935 0 0 0 0.0833 -0.0424Z"/><path fill="#c8202a" d="M0.5604 -0.2856A0.629 0.629 0 0 1 0.6213 -0.0984L0.5748 -0.0910A0.582 0.582 0 0 0 0.5186 -0.2642Z"/><path fill="#1d1d1d" d="M0.8491 -0.4327A0.953 0.953 0 0 1 0.9413 -0.1491L0.6213 -0.0984A0.629 0.629 0 0 0 0.5604 -0.2856Z"/><path fill="#c8202a" d="M0.8910 -0.4540A1.0 1.0 0 0 1 0.9877 -0.1564L0.9413 -0.1491A0.953 0.953 0 0 0 0.8491 -0.4327Z"/><text x="1.094" y="-0.355">13</text><path fill="#e9dbb8" d="M0.5748 -0.0910A0.582 0.582 0 0 1 0.5748 0.0910L0.0923 0.0146A0.0935 0.0935 0 0 0 0.0923 -0.0146Z"/><path fill="#1e8f4e" d="M0.6213 -0.0984A0.629 0.629 0 0 1 0.6213 0.0984L0.5748 0.0910A0.582 0.582 0 0 0 0.5748 -0.0910Z"/><path fill="#e9dbb8" d="M0.9413 -0.1491A0.953 0.953 0 0 1 0.9413 0.1491L0.6213 0.0984A0.629 0.629 0 0 0 0.6213 -0.0984Z"/><path fill="#1e8f4e" d="M0.9877 -0.1564A1.0 1.0 0 0 1 0.9877 0.1564L0.9413 0.1491A0.953 0.953 0 0 0 0.9413 -0.1491Z"/><text x="1.150" y="-0.000">6</text><path fill="#1d1d1d" d="M0.5748 0.0910A0.582 0.582 0 0 1 0.5186 0.2642L0.0833 0.0424A0.0935 0.0935 0 0 0 0.0923 0.0146Z"/><path fill="#c8202a" d="M0.6213 0.0984A0.629 0.629 0 0 1 0.5604 0.2856L0.5186 0.2642A0.582 0.582 0 0 0 0.5748 0.0910Z"/><path fill="#1d1d1d" d="M0.9413 0.1491A0.953 0.953 0 0 1 0.8491 0.4327L0.5604 0.2856A0.629 0.629 0 0 0 0.6213 0.0984Z"/><path fill="#c8202a" d="M0.9877 0.1564A1.0 1.0 0 0 1 0.8910 0.4540L0.8491 0.4327A0.953 0.953 0 0 0 0.9413 0.1491Z"/><text x="1.094" y="0.355">10</text><path fill="#e9dbb8" d="M0.5186 0.2642A0.582 0.582 0 0 1 0.4115 0.4115L0.0661 0.0661A0.0935 0.0935 0 0 0 0.0833 0.0424Z"/><path fill="#1e8f4e" d="M0.5604 0.2856A0.629 0.629 0 0 1 0.4448 0.4448L0.4115 0.4115A0.582 0.582 0 0 0 0.5186 0.2642Z"/><path fill="#e9dbb8" d="M0.8491 0.4327A0.953 0.953 0 0 1 0.6739 0.6739L0.4448 0.4448A0.629 0.629 0 0 0 0.5604 0.2856Z"/><path fill="#1e8f4e" d="M0.8910 0.4540A1.0 1.0 0 0 1 0.7071 0.7071L0.6739 0.6739A0.953 0.953 0 0 0 0.8491 0.4327Z"/><text x="0.930" y="0.676">15</text><path fill="#1d1d1d" d="M0.4115 0.4115A0.582 0.582 0 0 1 0.2642 0.5186L0.0424 0.0833A0.0935 0.0935 0 0 0 0.0661 0.0661Z"/><path fill="#c8202a" d="M0.4448 0.4448A0.629 0.629 0 0 1 0.2856 0.5604L0.2642 0.5186A0.582 0.582 0 0 0 0.4115 0.4115Z"/><path fill="#1d1d1d" d="M0.6739 0.6739A0.953 0.953 0 0 1 0.4327 0.8491L0.2856 0.5604A0.629 0.629 0 0 0 0.4448 0.4448Z"/><path fill="#c8202a" d="M0.7071 0.7071A1.0 1.0 0 0 1 0.4540 0.8910L0.4327 0.8491A0.953 0.953 0 0 0 0.6739 0.6739Z"/><text x="0.676" y="0.930">2</text><path fill="#e9dbb8" d="M0.2642 0.5186A0.582 0.582 0 0 1 0.0910 0.5748L0.0146 0.0923A0.0935 0.0935 0 0 0 0.0424 0.0833Z"/><path fill="#1e8f4e" d="M0.2856 0.5604A0.629 0.629 0 0 1 0.0984 0.6213L0.0910 0.5748A0.582 0.582 0 0 0 0.2642 0.5186Z"/><path fill="#e9dbb8" d="M0.4327 0.8491A0.953 0.953 0 0 1 0.1491 0.9413L0.0984 0.6213A0.629 0.629 0 0 0 0.2856 0.5604Z"/><path fill="#1e8f4e" d="M0.4540 0.8910A1.0 1.0 0 0 1 0.1564 0.9877L0.1491 0.9413A0.953 0.953 0 0 0 0.4327 0.8491Z"/><text x="0.355" y="1.094">17</text><path fill="#1d1d1d" d="M0.0910 0.5748A0.582 0.582 0 0 1 -0.0910 0.5748L-0.0146 0.0923A0.0935 0.0935 0 0 0 0.0146 0.0923Z"/><path fill="#c8202a" d="M0.0984 0.6213A0.629 0.629 0 0 1 -0.0984 0.6213L-0.0910 0.5748A0.582 0.582 0 0 0 0.0910 0.5748Z"/><path fill="#1d1d1d" d="M0.1491 0.9413A0.953 0.953 0 0 1 -0.1491 0.9413L-0.0984 0.6213A0.629 0.629 0 0 0 0.0984 0.6213Z"/><path fill="#c8202a" d="M0.1564 0.9877A1.0 1.0 0 0 1 -0.1564 0.9877L-0.1491 0.9413A0.953 0.953 0 0 0 0.1491 0.9413Z"/><text x="0.000" y="1.150">3</text><path fill="#e9dbb8" d="M-0.0910 0.5748A0.582 0.582 0 0 1 -0.2642 0.5186L-0.0424 0.0833A0.0935 0.0935 0 0 0 -0.0146 0.0923Z"/><path fill="#1e8f4e" d="M-0.0984 0.6213A0.629 0.629 0 0 1 -0.2856 0.5604L-0.2642 0.5186A0.582 0.582 0 0 0 -0.0910 0.5748Z"/><path fill="#e9dbb8" d="M-0.1491 0.9413A0.953 0.953 0 0 1 -0.4327 0.8491L-0.2856 0.5604A0.629 0.629 0 0 0 -0.0984 0.6213Z"/><path fill="#1e8f4e" d="M-0.1564 0.9877A1.0 1.0 0 0 1 -0.4540 0.8910L-0.4327 0.8491A0.953 0.953 0 0 0 -0.1491 0.9413Z"/><text x="-0.355" y="1.094">19</text><path fill="#1d1d1d" d="M-0.2642 0.5186A0.582 0.582 0 0 1 -0.4115 0.4115L-0.0661 0.0661A0.0935 0.0935 0 0 0 -0.0424 0.0833Z"/><path fill="#c8202a" d="M-0.2856 0.5604A0.629 0.629 0 0 1 -0.4448 0.4448L-0.4115 0.4115A0.582 0.582 0 0 0 -0.2642 0.5186Z"/><path fill="#1d1d1d" d="M-0.4327 0.8491A0.953 0.953 0 0 1 -0.6739 0.6739L-0.4448 0.4448A0.629 0.629 0 0 0 -0.2856 0.5604Z"/><path fill="#c8202a" d="M-0.4540 0.8910A1.0 1.0 0 0 1 -0.7071 0.7071L-0.6739 0.6739A0.953 0.953 0 0 0 -0.4327 0.8491Z"/><text x="-0.676" y="0.930">7</text><path fill="#e9dbb8" d="M-0.4115 0.4115A0.582 0.582 0 0 1 -0.5186 0.2642L-0.0833 0.0424A0.0935 0.0935 0 0 0 -0.0661 0.0661Z"/><path fill="#1e8f4e" d="M-0.4448 0.4448A0.629 0.629 0 0 1 -0.5604 0.2856L-0.5186 0.2642A0.582 0.582 0 0 0 -0.4115 0.4115Z"/><path fill="#e9dbb8" d="M-0.6739 0.6739A0.953 0.953 0 0 1 -0.8491 0.4327L-0.5604 0.2856A0.629 0.629 0 0 0 -0.4448 0.4448Z"/><path fill="#1e8f4e" d="M-0.7071 0.7071A1.0 1.0 0 0 1 -0.8910 0.4540L-0.8491 0.4327A0.953 0.953 0 0 0 -0.6739 0.6739Z"/><text x="-0.930" y="0.676">16</text><path fill="#1d1d1d" d="M-0.5186 0.2642A0.582 0.582 0 0 1 -0.5748 0.0910L-0.0923 0.0146A0.0935 0.0935 0 0 0 -0.0833 0.0424Z"/><path fill="#c8202a" d="M-0.5604 0.2856A0.629 0.629 0 0 1 -0.6213 0.0984L-0.5748 0.0910A0.582 0.582 0 0 0 -0.5186 0.2642Z"/><path fill="#1d1d1d" d="M-0.8491 0.4327A0.953 0.953 0 0 1 -0.9413 0.1491L-0.6213 0.0984A0.629 0.629 0 0 0 -0.5604 0.2856Z"/><path fill="#c8202a" d="M-0.8910 0.4540A1.0 1.0 0 0 1 -0.9877 0.1564L-0.9413 0.1491A0.953 0.953 0 0 0 -0.8491 0.4327Z"/><text x="-1.094" y="0.355">8</text><path fill="#e9dbb8" d="M-0.5748 0.0910A0.582 0.582 0 0 1 -0.5748 -0.0910L-0.0923 -0.0146A0.0935 0.0935 0 0 0 -0.0923 0.0146Z"/><path fill="#1e8f4e" d="M-0.6213 0.0984A0.629 0.629 0 0 1 -0.6213 -0.0984L-0.5748 -0.0910A0.582 0.582 0 0 0 -0.5748 0.0910Z"/><path fill="#e9dbb8" d="M-0.9413 0.1491A0.953 0.953 0 0 1 -0.9413 -0.1491L-0.6213 -0.0984A0.629 0.629 0 0 0 -0.6213 0.0984Z"/><path fill="#1e8f4e" d="M-0.9877 0.1564A1.0 1.0 0 0 1 -0.9877 -0.1564L-0.9413 -0.1491A0.953 0.953 0 0 0 -0.9413 0.1491Z"/><text x="-1.150" y="0.000">11</text><path fill="#1d1d1d" d="M-0.5748 -0.0910A0.582 0.582 0 0 1 -0.5186 -0.2642L-0.0833 -0.0424A0.0935 0.0935 0 0 0 -0.0923 -0.0146Z"/><path fill="#c8202a" d="M-0.6213 -0.0984A0.629 0.629 0 0 1 -0.5604 -0.2856L-0.5186 -0.2642A0.582 0.582 0 0 0 -0.5748 -0.0910Z"/><path fill="#1d1d1d" d="M-0.9413 -0.1491A0.953 0.953 0 0 1 -0.8491 -0.4327L-0.5604 -0.2856A0.629 0.629 0 0 0 -0.6213 -0.0984Z"/><path fill="#c8202a" d="M-0.9877 -0.1564A1.0 1.0 0 0 1 -0.8910 -0.4540L-0.8491 -0.4327A0.953 0.953 0 0 0 -0.9413 -0.1491Z"/><text x="-1.094" y="-0.355">14</text><path fill="#e9dbb8" d="M-0.5186 -0.2642A0.582 0.582 0 0 1 -0.4115 -0.4115L-0.0661 -0.0661A0.0935 0.0935 0 0 0 -0.0833 -0.0424Z"/><path fill="#1e8f4e" d="M-0.5604 -0.2856A0.629 0.629 0 0 1 -0.4448 -0.4448L-0.4115 -0.4115A0.582 0.582 0 0 0 -0.5186 -0.2642Z"/><path fill="#e9dbb8" d="M-0.8491 -0.4327A0.953 0.953 0 0 1 -0.6739 -0.6739L-0.4448 -0.4448A0.629 0.629 0 0 0 -0.5604 -0.2856Z"/><path fill="#1e8f4e" d="M-0.8910 -0.4540A1.0 1.0 0 0 1 -0.7071 -0.7071L-0.6739 -0.6739A0.953 0.953 0 0 0 -0.8491 -0.4327Z"/><text x="-0.930" y="-0.676">9</text><path fill="#1d1d1d" d="M-0.4115 -0.4115A0.582 0.582 0 0 1 -0.2642 -0.5186L-0.0424 -0.0833A0.0935 0.0935 0 0 0 -0.0661 -0.0661Z"/><path fill="#c8202a" d="M-0.4448 -0.4448A0.629 0.629 0 0 1 -0.2856 -0.5604L-0.2642 -0.5186A0.582 0.582 0 0 0 -0.4115 -0.4115Z"/><path fill="#1d1d1d" d="M-0.6739 -0.6739A0.953 0.953 0 0 1 -0.4327 -0.8491L-0.2856 -0.5604A0.629 0.629 0 0 0 -0.4448 -0.4448Z"/><path fill="#c8202a" d="M-0.7071 -0.7071A1.0 1.0 0 0 1 -0.4540 -0.8910L-0.4327 -0.8491A0.953 0.953 0 0 0 -0.6739 -0.6739Z"/><text x="-0.676" y="-0.930">12</text><path fill="#e9dbb8" d="M-0.2642 -0.5186A0.582 0.582 0 0 1 -0.0910 -0.5748L-0.0146 -0.0923A0.0935 0.0935 0 0 0 -0.0424 -0.0833Z"/><path fill="#1e8f4e" d="M-0.2856 -0.5604A0.629 0.629 0 0 1 -0.0984 -0.6213L-0.0910 -0.5748A0.582 0.582 0 0 0 -0.2642 -0.5186Z"/><path fill="#e9dbb8" d="M-0.4327 -0.8491A0.953 0.953 0 0 1 -0.1491 -0.9413L-0.0984 -0.6213A0.629 0.629 0 0 0 -0.2856 -0.5604Z"/><path fill="#1e8f4e" d="M-0.4540 -0.8910A1.0 1.0 0 0 1 -0.1564 -0.9877L-0.1491 -0.9413A0.953 0.953 0 0 0 -0.4327 -0.8491Z"/><text x="-0.355" y="-1.094">5</text><circle r="0.0935" fill="#1e8f4e"/><circle r="0.0374" fill="#c8202a"/></g><g class="paint"></g><g class="marks"></g></svg>
+  </div>
+</header>
+
+<section class="players" id="players" aria-labelledby="players-h" style="--field: var(--p1)">
+  <div class="copy">
+    <h2 id="players-h"><span id="players-n">Two</span> players, one board</h2>
+    <p>Take turns at one board, or open a lobby and play online, each at your own board, with an invite link and a chat.</p>
+  </div>
+  <div class="count" data-ui role="group" aria-label="Players">
+    <span class="lbl">Players</span>
+    <button type="button" data-n="1" aria-pressed="false">1</button>
+    <button type="button" data-n="2" aria-pressed="true">2</button>
+    <button type="button" data-n="3" aria-pressed="false">3</button>
+    <button type="button" data-n="4" aria-pressed="false">4</button>
+  </div>
+</section>
+
+<section class="games" id="games" aria-labelledby="games-h">
+  <h2 id="games-h" data-rise>Thirty games in four groups</h2>
+  <p data-rise style="--i:1">Every game explains its rules in the app, and most let you choose the length and how hard it is before you start.</p>
+  <div class="folders">
+    <div class="folder f0">
+      <h3 class="tab">Classic games <span>8</span></h3>
+      <div class="inner">
+        <div>
+          <p class="hint" data-rise>Scoring, doubles, finishes: the games every darts player knows.</p>
+          <ul class="rows">
+            <li><button type="button" data-shot="x01" aria-current="true"><b>501</b><span>The classic: from 501 down to zero.</span></button></li>
+            <li><button type="button" data-shot="lockout"><b>Lockout</b><span>Like 501, but each round one number does not count.</span></button></li>
+            <li><button type="button" data-shot="golf"><b>Darts Golf</b><span>18 holes, hole N is number N – fewest points wins.</span></button></li>
+            <li><button type="button" data-shot="finish"><b>Finish Duel</b><span>Checkout practice: everyone gets the same score.</span></button></li>
+            <li><button type="button" data-shot="highscore"><b>High Score</b><span>Just throw and count – the most points win.</span></button></li>
+            <li><button type="button" data-shot="halveit"><b>Halve It</b><span>Nine fixed targets – miss one completely and you lose half.</span></button></li>
+            <li><button type="button" data-shot="clock"><b>Around the Clock</b><span>From 1 to 20 in order – whoever gets round first wins.</span></button></li>
+            <li><button type="button" data-shot="shanghai"><b>Shanghai</b><span>Round N aims at the N – single, double and triple make a Shanghai.</span></button></li>
+          </ul>
+        </div>
+        <figure class="preview"><div class="shot"><img src="images/games/x01.jpg" width="768" height="480" alt="A game of 501 in progress" loading="lazy" decoding="async"></div><figcaption>501</figcaption></figure>
+      </div>
+    </div>
+    <div class="folder f1">
+      <h3 class="tab">Mini-games <span>7</span></h3>
+      <div class="inner">
+        <div>
+          <p class="hint" data-rise>Games that only work on a dartboard: territory, duels, calls.</p>
+          <ul class="rows">
+            <li><button type="button" data-shot="paint" aria-current="true"><b>Paint Battle</b><span>Every dart paints a splat – the most area wins.</span></button></li>
+            <li><button type="button" data-shot="conquest"><b>Conquest</b><span>Every point belongs to the nearest dart – the most territory wins.</span></button></li>
+            <li><button type="button" data-shot="fight"><b>Fight Club</b><span>Hit other players' numbers, heal yourself with your own.</span></button></li>
+            <li><button type="button" data-shot="boccia"><b>Boccia</b><span>Darts as balls: whoever is closest to the jack scores.</span></button></li>
+            <li><button type="button" data-shot="callshot"><b>Call Shot</b><span>Your first dart calls a bed, the next ones have to hit it.</span></button></li>
+            <li><button type="button" data-shot="campaign"><b>Campaign</b><span>Conquer neighbours from your own number – the bull opens everything.</span></button></li>
+            <li><button type="button" data-shot="vault"><b>Vault</b><span>Bring the code down to exactly zero with three darts.</span></button></li>
+          </ul>
+        </div>
+        <figure class="preview"><div class="shot"><img src="images/games/paint.jpg" width="768" height="480" alt="A game of Paint Battle in progress" loading="lazy" decoding="async"></div><figcaption>Paint Battle</figcaption></figure>
+      </div>
+    </div>
+    <div class="folder f2">
+      <h3 class="tab">Table games <span>9</span></h3>
+      <div class="inner">
+        <div>
+          <p class="hint" data-rise>Games you know from the table, played with darts.</p>
+          <ul class="rows">
+            <li><button type="button" data-shot="connect4" aria-current="true"><b>Four in a Row</b><span>Every dart drops a disc – four in a row wins.</span></button></li>
+            <li><button type="button" data-shot="tictactoe"><b>Tic-Tac-Toe</b><span>Hit the number of a square and place your mark – three in a row.</span></button></li>
+            <li><button type="button" data-shot="billiards"><b>Billiards</b><span>Seven balls of your own in order, then the eight in the bull.</span></button></li>
+            <li><button type="button" data-shot="snooker"><b>Snooker</b><span>Red first, then a colour – at the end clear yellow to black.</span></button></li>
+            <li><button type="button" data-shot="ladder"><b>Ladders</b><span>Snakes and ladders – the ring decides how far you move.</span></button></li>
+            <li><button type="button" data-shot="quiz"><b>Quiz Pot</b><span>Three darts fill the pot, one question decides whether it is yours.</span></button></li>
+            <li><button type="button" data-shot="horserace"><b>Horse Race</b><span>Your number drives your horse on, other numbers hold the others back.</span></button></li>
+            <li><button type="button" data-shot="tugofwar"><b>Tug of War</b><span>Every point pulls the rope to your side.</span></button></li>
+            <li><button type="button" data-shot="testmatch"><b>Test Match</b><span>Bat and bowl: runs over 40, wickets in the bull.</span></button></li>
+          </ul>
+        </div>
+        <figure class="preview"><div class="shot"><img src="images/games/connect4.jpg" width="768" height="480" alt="A game of Four in a Row in progress" loading="lazy" decoding="async"></div><figcaption>Four in a Row</figcaption></figure>
+      </div>
+    </div>
+    <div class="folder f3">
+      <h3 class="tab">Arcade <span>6</span></h3>
+      <div class="inner">
+        <div>
+          <p class="hint" data-rise>Against the clock and against waves: blocks, zombies, bubbles, bombs.</p>
+          <ul class="rows">
+            <li><button type="button" data-shot="tower" aria-current="true"><b>Tower Defence</b><span>Defend the castle in the bull together against waves of enemies.</span></button></li>
+            <li><button type="button" data-shot="blockparty"><b>Block Party</b><span>Falling blocks: shape, rotation and column with three darts.</span></button></li>
+            <li><button type="button" data-shot="zombies"><b>Zombies</b><span>Zombies walk towards the base – hit their target before they get there.</span></button></li>
+            <li><button type="button" data-shot="kaiju"><b>Kaiju</b><span>Take the city apart as a giant monster – whoever makes more rubble wins.</span></button></li>
+            <li><button type="button" data-shot="bubbles"><b>Bubbles</b><span>Pop the floating bubbles – against the clock.</span></button></li>
+            <li><button type="button" data-shot="bomb"><b>Bomb</b><span>Three wires, three darts, one clock – defuse the bomb.</span></button></li>
+          </ul>
+        </div>
+        <figure class="preview"><div class="shot"><img src="images/games/tower.jpg" width="768" height="480" alt="A game of Tower Defence in progress" loading="lazy" decoding="async"></div><figcaption>Tower Defence</figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="feats" id="features" aria-labelledby="feats-h">
+  <h2 id="feats-h" data-rise>What it does for you</h2>
+  <div class="feat on"><div><p class="say">Play with your mouse, no board needed.</p><p class="then">Click your darts onto the board. Every one of the 30 games works this way, on a laptop or a phone.</p></div><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Play with your mouse"></button></div>
+  <div class="feat"><div><p class="say">Connect your Autodarts board.</p><p class="then">Four ways: directly from Chrome or Edge, a bookmark on the Board Manager's page, or a small agent for Windows, macOS and Linux.</p></div><button class="switch" type="button" role="switch" aria-checked="false" aria-label="Connect your Autodarts board"></button></div>
+  <div class="feat on"><div><p class="say">Invite friends to an online lobby.</p><p class="then">Up to four players with one code or link. Everyone sees the score live, and there is a chat.</p></div><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Invite friends to an online lobby"></button></div>
+  <div class="feat"><div><p class="say">Keep a history of every game.</p><p class="then">Averages, wins and records per player. Encrypted in your browser before it is stored; a code or QR code takes it to another device.</p></div><button class="switch" type="button" role="switch" aria-checked="false" aria-label="Keep a history of every game"></button></div>
+  <div class="feat"><div><p class="say">Run it on your own computer.</p><p class="then">One Python file with the standard library, plain JavaScript, no build step, no accounts, no tracking.</p></div><button class="switch" type="button" role="switch" aria-checked="false" aria-label="Run it on your own computer"></button></div>
+</section>
+
+<section class="run" id="run" aria-labelledby="run-h">
+  <div class="clause" aria-live="polite">
+    <h2 id="run-h">First, start the server</h2>
+    <p id="run-p">Python 3.9 or newer is all it needs. Docker works too.</p>
+  </div>
+  <div class="stage">
+    <div class="frag" data-stage="0"><div class="term" data-ui><code><span class="cmd">$ python3 server.py</span>
+<span class="ok">Darts Minigames running on http://0.0.0.0:8080</span></code></div></div>
+    <div class="frag" data-stage="1" hidden><div class="tiles" data-ui>
+      <div class="addr">localhost:8080</div>
+      <p class="grp">Classic games</p>
+      <div class="grid">
+        <div class="tile"><b>501</b><small>1–4 players</small></div>
+        <div class="tile hot"><b>Shanghai</b><small>1–4 players</small></div>
+        <div class="tile"><b>Darts Golf</b><small>1–4 players</small></div>
+        <div class="tile"><b>Halve It</b><small>1–4 players</small></div>
+      </div>
+    </div></div>
+    <div class="frag" data-stage="2" hidden><div class="win" data-ui>
+      <p class="ttl">Board</p>
+      <div class="opt"><i></i>By hand – no board</div>
+      <div class="opt on"><i></i>Direct – board on the same Wi-Fi</div>
+      <div class="field">192.168.0.10:3180</div>
+      <div class="opt"><i></i>Bookmark – no download</div>
+      <div class="opt"><i></i>Agent – download</div>
+      <p class="state">connected</p>
+    </div></div>
+    <div class="frag" data-stage="3" hidden><div class="shot"><img src="images/games/shanghai.jpg" width="768" height="480" alt="A game of Shanghai in progress" loading="lazy" decoding="async"></div></div>
+  </div>
+  <div class="rail">
+    <label class="sr-only" for="run-range">Step</label>
+    <input id="run-range" type="range" min="0" max="3" step="1" value="0" aria-valuetext="Start the server">
+    <ol class="stops">
+      <li class="now">Server</li><li>Browser</li><li>Board</li><li>Play</li>
+    </ol>
+  </div>
+</section>
+
+<section class="start" aria-labelledby="start-h">
+  <h2 id="start-h" data-rise>Get it running with <span class="cmd"><code id="cmd">python3 server.py</code><button type="button" class="copy" id="copy">Copy</button></span></h2>
+  <p data-rise style="--i:1">Then open http://localhost:8080. Prefer Docker? <code>docker compose up -d</code>. Hosting it for friends on the internet is in the <a class="textlink" href="https://github.com/Detalo/darts-minigames/blob/main/deploy/README.md">hosting guide</a>.</p>
+  <div class="actions" data-rise style="--i:2">
+    <a class="btn" href="https://github.com/Detalo/darts-minigames/releases/latest">Download it
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M10 3v12M4.5 9.5 10 15l5.5-5.5M3 18h14"/></svg></a>
+    <a class="textlink" href="https://github.com/Detalo/darts-minigames/blob/main/docs/CONNECTING.md">Connect a board</a>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="blocks" aria-label="darts minigames">
+    <span style="--c:var(--p0);--i:0;height:72%">d</span><span style="--c:var(--p0);--i:1;height:88%">a</span><span style="--c:var(--p0);--i:2;height:64%">r</span><span style="--c:var(--p0);--i:3;height:96%">t</span><span style="--c:var(--p0);--i:4;height:78%">s</span>
+    <span class="gap"></span>
+    <span style="--c:var(--p1);--i:5;height:84%">m</span><span style="--c:var(--p1);--i:6;height:66%">i</span><span style="--c:var(--p2);--i:7;height:100%">n</span><span style="--c:var(--p2);--i:8;height:70%">i</span><span style="--c:var(--p2);--i:9;height:90%">g</span><span style="--c:var(--p3);--i:10;height:62%">a</span><span style="--c:var(--p3);--i:11;height:82%">m</span><span style="--c:var(--p1);--i:12;height:74%">e</span><span style="--c:var(--p3);--i:13;height:94%">s</span>
+  </div>
+  <div class="foot-cols">
+    <div><h3>Play</h3><ul>
+      <li><a href="https://github.com/Detalo/darts-minigames/releases/latest">Download</a></li>
+      <li><a href="https://github.com/Detalo/darts-minigames">Source code</a></li>
+      <li><a href="https://github.com/Detalo/darts-minigames/blob/main/CHANGELOG.md">Changelog</a></li>
+    </ul></div>
+    <div><h3>Guides</h3><ul>
+      <li><a href="https://github.com/Detalo/darts-minigames/blob/main/docs/CONNECTING.md">Connect a board</a></li>
+      <li><a href="https://github.com/Detalo/darts-minigames/blob/main/deploy/README.md">Host it for others</a></li>
+      <li><a href="https://github.com/Detalo/darts-minigames/blob/main/docs/DEVELOPMENT.md">Add your own game</a></li>
+    </ul></div>
+    <div><h3>Project</h3><ul>
+      <li><a href="https://github.com/Detalo/darts-minigames/blob/main/SECURITY.md">Privacy and security</a></li>
+      <li><a href="https://github.com/Detalo/darts-minigames/blob/main/CONTRIBUTING.md">Contributing</a></li>
+      <li><a href="https://github.com/Detalo/darts-minigames/issues">Report a bug</a></li>
+    </ul></div>
+    <div class="about"><p>Darts Minigames is free software under the MIT licence. It is not affiliated with Autodarts. Set in Fredoka (SIL Open Font License).</p></div>
+  </div>
+  <div class="foot-last"><span>© 2026 Detalo</span><a class="btn quiet" href="#top">Back to the board</a></div>
+</footer>
+
+<script>
+(() => {
+  const root = document.documentElement;
+  root.classList.add("js");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- entrances ---------- */
+  const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => {
+    es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  }, { rootMargin: "0px 0px -10% 0px" }) : null;
+  document.querySelectorAll("[data-rise], .blocks").forEach((el) => io ? io.observe(el) : el.classList.add("in"));
+  requestAnimationFrame(() => document.querySelector(".board").classList.add("in"));
+
+  /* ---------- the board: three darts per visit, paint like in Paint Battle ---------- */
+  const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+  const COLORS = ["#4ea1ff", "#f0b429"];
+  const NAMES = ["Player A", "Player B"];
+  const svg = document.querySelector(".board-svg");
+  const paint = svg.querySelector(".paint"), marks = svg.querySelector(".marks");
+  const NS = "http://www.w3.org/2000/svg";
+  let player = 0, darts = [];
+
+  function bed(x, y) {
+    const r = Math.hypot(x, y);
+    if (r <= 0.0374) return { name: "Bull", score: 50 };
+    if (r <= 0.0935) return { name: "25", score: 25 };
+    if (r > 1) return { name: "Miss", score: 0 };
+    const deg = (Math.atan2(x, -y) * 180 / Math.PI + 360 + 9) % 360;
+    const n = ORDER[Math.floor(deg / 18)];
+    if (r >= 0.953) return { name: "D" + n, score: 2 * n };
+    if (r >= 0.582 && r <= 0.629) return { name: "T" + n, score: 3 * n };
+    return { name: String(n), score: n };
+  }
+  function blob(x, y, size) {
+    const k = 9, pts = [];
+    for (let i = 0; i < k; i++) {
+      const a = i / k * Math.PI * 2, rr = size * (0.72 + Math.random() * 0.5);
+      pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
+    }
+    let d = "";
+    pts.forEach((p, i) => {
+      const n = pts[(i + 1) % k], m = [(p[0] + n[0]) / 2, (p[1] + n[1]) / 2];
+      d += (i ? "Q" : "M" + ((pts[k - 1][0] + p[0]) / 2).toFixed(4) + " " + ((pts[k - 1][1] + p[1]) / 2).toFixed(4) + "Q") +
+        p[0].toFixed(4) + " " + p[1].toFixed(4) + " " + m[0].toFixed(4) + " " + m[1].toFixed(4);
+    });
+    return d + "Z";
+  }
+  const $ = (id) => document.getElementById(id);
+  function render(fresh) {
+    for (let i = 0; i < 3; i++) {
+      const box = $("v-" + i), d = darts[i];
+      box.querySelector("b").textContent = d ? d.name : "–";
+      box.querySelector("small").textContent = d ? d.score + " points" : "dart " + (i + 1);
+      box.classList.toggle("new", fresh === i);
+    }
+    $("v-sum").textContent = darts.reduce((s, d) => s + d.score, 0);
+    const who = $("v-who");
+    who.style.setProperty("--p", COLORS[player]);
+    const left = 3 - darts.length;
+    who.textContent = left ? NAMES[player] + " to throw" : NAMES[player] + ": visit done";
+    $("v-left").textContent = left ? left + (left === 1 ? " dart left" : " darts left") : "next dart: " + NAMES[1 - player];
+  }
+  function throwAt(x, y) {
+    if (darts.length === 3) {          // the takeout: next player, paint stays on the board
+      darts = []; player = 1 - player; marks.replaceChildren();
+    }
+    const b = bed(x, y);
+    darts.push(b);
+    if (b.score || Math.hypot(x, y) <= 1.05) {
+      const s = document.createElementNS(NS, "path");
+      s.setAttribute("d", blob(x, y, 0.11 + Math.random() * 0.06));
+      s.setAttribute("fill", COLORS[player]);
+      s.setAttribute("class", "splat");
+      paint.append(s);
+      while (paint.childElementCount > 36) paint.firstElementChild.remove();
+    }
+    const g = document.createElementNS(NS, "g");
+    g.setAttribute("class", "dart");
+    g.innerHTML = `<circle cx="${x}" cy="${y}" r="0.035"/><text x="${x}" y="${y + 0.002}" text-anchor="middle" dominant-baseline="central">${darts.length}</text>`;
+    marks.append(g);
+    render(darts.length - 1);
+  }
+  svg.addEventListener("pointerdown", (e) => {
+    const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    const q = p.matrixTransform(svg.getScreenCTM().inverse());
+    if (Math.hypot(q.x, q.y) > 1.3) return;
+    throwAt(q.x, q.y);
+  });
+  $("v-auto").addEventListener("click", () => {
+    // aim at treble 20 with a human spread
+    const a = (Math.random() - 0.5) * 0.5, r = 0.6 + (Math.random() - 0.5) * 0.3;
+    throwAt(Math.sin(a) * r, -Math.cos(a) * r);
+  });
+  render();
+
+  /* ---------- players: the control swaps the field colour and one word ---------- */
+  const WORDS = ["One", "Two", "Three", "Four"], FIELDS = ["var(--p0)", "var(--p1)", "var(--p2)", "var(--p3)"];
+  const players = document.querySelector(".players");
+  document.querySelectorAll(".count button").forEach((b) => b.addEventListener("click", () => {
+    const n = +b.dataset.n;
+    document.querySelectorAll(".count button").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    players.style.setProperty("--field", FIELDS[n - 1]);
+    $("players-n").textContent = WORDS[n - 1];
+    $("players-h").lastChild.textContent = n === 1 ? " player, one board" : " players, one board";
+  }));
+
+  /* ---------- the games: pointing at a row shows its picture ---------- */
+  document.querySelectorAll(".folder").forEach((f) => {
+    const img = f.querySelector(".shot img"), cap = f.querySelector("figcaption");
+    let want = null;
+    const show = (btn) => {
+      if (btn.getAttribute("aria-current") === "true") return;
+      f.querySelectorAll(".rows button").forEach((o) => o.setAttribute("aria-current", String(o === btn)));
+      const id = btn.dataset.shot, name = btn.querySelector("b").textContent;
+      want = id;
+      const next = new Image();
+      next.src = "images/games/" + id + ".jpg";
+      img.classList.add("out");
+      const swap = () => { if (want !== id) return; img.src = next.src; img.alt = "A game of " + name + " in progress"; cap.textContent = name; img.classList.remove("out"); };
+      (next.decode ? next.decode() : Promise.resolve()).then(() => setTimeout(swap, reduce ? 0 : 120), swap);
+    };
+    f.querySelectorAll(".rows button").forEach((btn) => {
+      btn.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") show(btn); });
+      btn.addEventListener("focus", () => show(btn));
+      btn.addEventListener("click", () => show(btn));
+    });
+  });
+
+  /* ---------- sentences with switches ---------- */
+  document.querySelectorAll(".feat .switch").forEach((sw) => sw.addEventListener("click", () => {
+    const on = sw.getAttribute("aria-checked") !== "true";
+    sw.setAttribute("aria-checked", String(on));
+    sw.closest(".feat").classList.toggle("on", on);
+  }));
+
+  /* ---------- get it running: one slider drives clause and fragment ---------- */
+  const STEPS = [
+    ["First, start the server", "Python 3.9 or newer is all it needs. Docker works too.", "Start the server"],
+    ["Then open it in a browser", "On the same computer or any device in your network. Pick a game from the overview.", "Open the browser"],
+    ["Connect your board, or don't", "Direct, by bookmark or with a small agent. Without a board you click your darts.", "Connect the board"],
+    ["Pick a game and throw", "The app counts, keeps the score and tells you whose turn it is.", "Play"],
+  ];
+  const range = $("run-range"), frags = document.querySelectorAll(".run .frag"), stops = document.querySelectorAll(".stops li");
+  const h = $("run-h"), p = $("run-p");
+  const setStage = () => {
+    const i = +range.value;
+    range.style.setProperty("--pct", (i / 3 * 100) + "%");
+    range.setAttribute("aria-valuetext", STEPS[i][2]);
+    stops.forEach((s, k) => s.classList.toggle("now", k === i));
+    h.style.opacity = p.style.opacity = 0;
+    setTimeout(() => {
+      h.textContent = STEPS[i][0]; p.textContent = STEPS[i][1];
+      h.style.opacity = p.style.opacity = 1;
+      frags.forEach((f) => { f.hidden = +f.dataset.stage !== i; });
+    }, reduce ? 0 : 120);
+  };
+  range.addEventListener("input", setStage);
+  range.style.setProperty("--pct", "0%");
+
+  /* ---------- copy the command ---------- */
+  $("copy").addEventListener("click", async () => {
+    const b = $("copy");
+    try { await navigator.clipboard.writeText($("cmd").textContent); b.textContent = "Copied"; }
+    catch (e) { b.textContent = "Select it"; }
+    setTimeout(() => { b.textContent = "Copy"; }, 1600);
+  });
+})();
+</script>
+</body>
+</html>
