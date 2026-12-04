@@ -34,6 +34,69 @@ export function numberWedge(num, r0, r1, fill, opacity) {
   return wedge(r0, r1, i * 18 - 9, i * 18 + 9, fill, { opacity });
 }
 
+/* Highlight a number so it shows on every field: strong fill and a white
+   border. The border stays fully opaque (fill-opacity instead of opacity) -
+   only then does yellow stand out from the cream field, where a pale area
+   alone disappeared. Under the white border lies a wider dark one: white
+   alone got lost on the light fields, dark alone on the black ones. MARK is
+   only the white border, for areas from bedWedge. */
+export const MARK = { stroke: "#ffffff", "stroke-width": 0.01 };
+export function markWedge(num, fill, alpha = 0.6, r0 = R.obull, r1 = R.dOut) {
+  const i = ORDER.indexOf(num);
+  if (i < 0) return null;
+  const g = svg("g");
+  g.appendChild(wedge(r0, r1, i * 18 - 9, i * 18 + 9, "none", { stroke: "#0b0d12", "stroke-width": 0.026, "stroke-opacity": 0.85 }));
+  g.appendChild(wedge(r0, r1, i * 18 - 9, i * 18 + 9, fill, { "fill-opacity": alpha, ...MARK }));
+  return g;
+}
+export function markBull(fill, alpha = 0.65, r = R.obull) {
+  const g = svg("g");
+  g.appendChild(svg("circle", { r, fill: "none", stroke: "#0b0d12", "stroke-width": 0.026, "stroke-opacity": 0.85 }));
+  g.appendChild(svg("circle", { r, fill, "fill-opacity": alpha, stroke: "#ffffff", "stroke-width": 0.012 }));
+  return g;
+}
+
+/* ---------- Difficulty: which rings count ----------
+   For games in which only the number counts. Easy: every ring. Medium: without
+   the big (outer) single - that one is too easy to hit. Hard: only double
+   and triple, at the bull only the bullseye. An unknown value counts as easy. */
+export const RING_LEVELS = [["easy", "easy – everything"], ["medium", "medium – no big single"],
+  ["hard", "hard – double/triple"]];
+export const ringSetup = (def) => ({ key: "level", type: "select", label: "What counts", options: RING_LEVELS, def });
+export const RING_RULE = "What counts: Easy – every ring. Medium – small single, double and triple, not the big single. " +
+  "Hard – only double and triple, at the bull only the bullseye. What counts lights up on the board.";
+
+export function ringCounts(t, level) {
+  const s = segOf(t), n = s.number || 0, m = s.multiplier || 0;
+  if (!n || !m) return false;
+  if (level === "hard") return n === 25 ? m === 2 : m >= 2;
+  if (level === "medium") return n === 25 || s.bed !== "SingleOuter";
+  return true;
+}
+
+/* Short addition for the task: "Hit the 7" + ringHint(level). */
+export const ringHint = (level) => (level === "hard" ? " – double/triple" : level === "medium" ? " – no big single" : "");
+
+/* The areas of a number (or of the bull, 25) that count at level. */
+export function ringShapes(num, level, fill, attrs = {}) {
+  if (num === 25) return [svg("circle", { r: level === "hard" ? R.bull : R.obull, fill, ...attrs })];
+  const i = ORDER.indexOf(num);
+  if (i < 0) return [];
+  const bands = level === "hard" ? [[R.tIn, R.tOut], [R.dIn, R.dOut]]
+    : level === "medium" ? [[R.obull, R.tOut], [R.dIn, R.dOut]] : [[R.obull, R.dOut]];
+  return bands.map(([a, b]) => wedge(a, b, i * 18 - 9, i * 18 + 9, fill, attrs));
+}
+
+/* Cover in dark what does not count at level - across the whole board. For
+   games in which every number is a target (Four in a Row, Campaign). */
+export function ringDim(level, opacity = 0.6) {
+  const ring = (r0, r1) => svg("circle", { r: (r0 + r1) / 2, fill: "none", stroke: "#05070a",
+    "stroke-width": r1 - r0, opacity });
+  if (level === "hard") return [ring(R.bull, R.obull), ring(R.obull, R.tIn), ring(R.tOut, R.dIn)];
+  if (level === "medium") return [ring(R.tOut, R.dIn)];
+  return [];
+}
+
 /* A single bed – number AND ring – as a list of SVG shapes.
    mult 1 = Single (two bands: inner and outer), 2 = Double, 3 = Triple;
    num 25 with mult 1 = outer Bull, with mult 2 = Bullseye. attrs go to
@@ -99,6 +162,22 @@ export function hitMarker(coords, label, fill) {
   return g;
 }
 
+/* Tag on the board: dark circle with a white number (column, value,
+   shields ...). data-tag keeps it as big as it looks when zooming in,
+   instead of covering the board (scaleOverlay). */
+export function boardTag(layer, [x, y], text, { r = 0.058, font = 0.065 } = {}) {
+  const base = `translate(${x} ${y})`;
+  const g = svg("g", { transform: base });
+  g.dataset.tag = base;
+  g.appendChild(svg("circle", { r, fill: "#12141a", opacity: 0.85 }));
+  const t = svg("text", { "font-size": font, fill: "#ffffff", "font-weight": "700",
+    "text-anchor": "middle", "dominant-baseline": "central" });
+  t.textContent = text;
+  g.appendChild(t);
+  layer.appendChild(g);
+  return g;
+}
+
 /* Line from a dart to a target point (Boccia). */
 export function link(c, target, color) {
   return svg("line", {
@@ -125,6 +204,7 @@ export function scaleOverlay(s, k) {
     if (t) t.setAttribute("font-size", M.font * k);
   });
   s.hitLayer.querySelectorAll("line").forEach((l) => l.setAttribute("stroke-width", M.line * k));
+  s.hitLayer.querySelectorAll("[data-tag]").forEach((g) => g.setAttribute("transform", `${g.dataset.tag} scale(${k})`));
   const tgt = s.hitLayer.querySelector("[data-target]");
   if (tgt) tgt.setAttribute("opacity", k > 0.85 ? 1 : Math.max(0, (k - 0.5) / 0.35));
   s._k = k;
@@ -204,6 +284,7 @@ export function boardCoords(s, ev) {
 }
 
 /* New dart: play a sound and briefly zoom in. */
+
 export function announceHit(s, t) {
   play(isMiss(t) ? "miss" : "hit");
   zoomToHit(s, coordsOf(t));

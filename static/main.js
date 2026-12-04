@@ -1,22 +1,24 @@
 /* Entry point: build the views from the game descriptions and wire everything up. */
 import { $, esc } from "./core/dom.js";
-import { gameSection, menuCard } from "./core/layout.js";
-import { initNames, openNames, setRemoteNames } from "./core/players.js";
+import { gameSection, menuCard, playersOf } from "./core/layout.js";
+import { initNames, openNames, playerCount, setRemoteNames } from "./core/players.js";
 import * as lobby from "./core/lobby.js";
 import { initChat } from "./core/chat.js";
 import { play, soundOn, toggleSound } from "./core/sound.js";
 import * as link from "./core/link.js";
 import { initSettings, openSettings } from "./core/settings.js";
+import { fromLink, initStats, renderStats } from "./core/statsview.js";
+import * as gameHistory from "./core/history.js";
 import { MENU_GROUPS, byId, games } from "./games/index.js";
 
 /* ---------- Build the views ----------
-   Menu: one heading per group with its cards below. Empty groups are
-   dropped, and anything that names no group ends up with the mini-games. */
+   Menu: one heading per group with its cards below (the hint from
+   MENU_GROUPS is no longer shown - the cards speak for themselves). Empty groups
+   are dropped, and anything that names no group ends up with the mini-games. */
 $("cards").innerHTML = MENU_GROUPS.map((grp) => {
   const list = games.filter((spec) => (spec.group || "mini") === grp.id);
   if (!list.length) return "";
   return `<section class="cardGroup"><h2>${esc(grp.title)}</h2>` +
-    (grp.hint ? `<p class="hint">${esc(grp.hint)}</p>` : "") +
     `<div class="cards">${list.map(menuCard).join("")}</div></section>`;
 }).join("");
 
@@ -27,15 +29,59 @@ let lastGame = null;           // last opened game, for "back to the game"
 
 function show(view) {
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("hidden", v.id !== view));
-  document.body.classList.toggle("playing", view !== "menu");
+  document.body.classList.remove("setupOpen");   // the game sets it again on entering
+  document.body.classList.toggle("playing", !!byId[view]);
   const el = $(view);                                  // the view slides in briefly
   if (el) { el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); }
   active = byId[view] || null;
+  if (view === "stats") { renderStats(); gameHistory.sync(); }
   if (active) {
     lastGame = view;
     active.enter();
     active.publish();          // online: the opponent follows into the same view
   }
+  renderResume();
+}
+
+/* ---------- Number of players ----------
+   The cards say how many players a game is for. If the number currently set
+   does not fit, the card is faded and does not start - otherwise you would
+   end up in a three-way duel. */
+function renderMenu() {
+  const n = playerCount();
+  $("menuCount").textContent = (n === 1 ? "1 player" : n + " players")
+    + (lobby.isOnline() ? " online" : " at one board");
+  $("menuCountBtn").classList.toggle("hidden", lobby.isOnline() && !lobby.isHost());
+  $("menuHint").classList.add("hidden");
+  document.querySelectorAll(".card[data-game]").forEach((c) => {
+    const spec = byId[c.dataset.game];
+    const r = playersOf(spec);
+    const ok = n >= r.min && n <= r.max;
+    c.classList.toggle("off", !ok);
+    c.title = ok ? "" : `${spec.title} needs ${r.text} – right now there are ${n}. You set the number in the lobby.`;
+  });
+}
+
+/* If the number of players changes, no match in progress fits any more -
+   its state has one card per player. So drop it; the open game starts
+   again (online only at the host, the others get the host's state). */
+let lastCount = null;
+function onCountChange() {
+  const n = playerCount();
+  if (n === lastCount) return;
+  lastCount = n;
+  renderMenu();
+  const host = !lobby.isOnline() || lobby.isHost();
+  Object.values(byId).forEach((spec) => {
+    if (!spec.g || spec.g.n === n) return;
+    if (spec === active) {
+      const r = playersOf(spec);
+      if (n < r.min || n > r.max) { if (host) show("menu"); return; }
+      if (host) spec.newGame();
+      return;
+    }
+    if (host) spec.g = null;
+  });
   renderResume();
 }
 
@@ -157,6 +203,15 @@ function lobbyTagRefresh(snap) {
     : "Online · waiting (" + s.code + ")";
 }
 lobby.onLobby(lobbyTagRefresh);
+// Players coming and going changes what the game view shows (names, "no longer
+// connected") - even when the number of players stays the same.
+lobby.onLobby(() => { onCountChange(); if (active && active.g) active.render(); });
+// New players only get a seat by themselves while no match is running -
+// in the middle of a game the number of players would change otherwise.
+lobby.setBusy(() => {
+  const s = runningGame() || active;
+  return !!(s && s.g && (s.g.phase === "play" || s.g.phase === "bull"));
+});
 
 /* Test helper without a board: in the console e.g.
    darts.feed({throws:[{segment:{name:"T20",number:20,multiplier:3,bed:"Triple"},coords:{x:0.1,y:0.5}}]})
@@ -170,7 +225,8 @@ function showRules(id) {
   const spec = byId[id];
   if (!spec || !spec.rules) return;
   $("rulesTitle").textContent = "Rules – " + spec.title;
-  $("rulesBody").innerHTML = "<ul>" + spec.rules.map((l) => `<li>${esc(l)}</li>`).join("") + "</ul>";
+  $("rulesBody").innerHTML = `<p class="hint">${esc(playersOf(spec).text)}</p>` +
+    "<ul>" + spec.rules.map((l) => `<li>${esc(l)}</li>`).join("") + "</ul>";
   $("rules").classList.add("show");
 }
 
@@ -182,9 +238,17 @@ document.addEventListener("click", (ev) => {
     // Online the host picks the game. Without this lock the guest switches
     // view briefly and is pulled back by the next state - that looks like a
     // bug, but it is only the synchronisation.
-    if (lobby.isOnline() && lobby.myIndex() === 1) {
+    if (lobby.isOnline() && !lobby.isHost()) {
       const el = $("lobbyTag");
       if (el) { el.textContent = "The host picks the game"; setTimeout(() => lobbyTagRefresh(), 2500); }
+      return;
+    }
+    if (c.classList.contains("off")) {
+      const el = $("menuHint");
+      el.textContent = c.title;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 6000);
       return;
     }
     show(c.dataset.game);
@@ -195,6 +259,17 @@ document.querySelectorAll(".modal").forEach((m) => {
 });
 document.querySelectorAll(".modalBox button.close").forEach((b) => (b.onclick = closeModals));
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeModals(); });
+
+/* Keyboard in a game: Enter = "Next", Backspace = "Undo". Not while you are
+   typing in a field (chat, names) or a window is open - and only when that
+   button could be clicked right now as well. */
+document.addEventListener("keydown", (ev) => {
+  if (!active || !active.g || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  if (ev.target.closest("input, textarea, select, button, [contenteditable]")) return;
+  if (document.querySelector(".modal.show")) return;
+  if (ev.key === "Enter" && active.canEnd()) { ev.preventDefault(); active.endInput(); }
+  else if (ev.key === "Backspace" && active.canStepBack()) { ev.preventDefault(); active.stepBack(); }
+});
 
 /* ---------- Button bar ---------- */
 async function cmd(name) {
@@ -421,6 +496,8 @@ $("boardBtn").onclick = () => $("boardModal").classList.add("show");
 $("homeBtn").onclick = () => show("menu");
 $("resumeBtn").onclick = () => { const s = runningGame(); if (s) show(s.id); };
 $("lobbyBtn").onclick = openNames;
+$("statsBtn").onclick = () => show("stats");
+$("menuCountBtn").onclick = openNames;
 $("soundBtn").onclick = () => renderSound(toggleSound());
 
 function renderSound(on) {
@@ -457,7 +534,8 @@ function fromInvite() {
 
 const invited = fromInvite();
 if (!invited) lobby.restore();           // otherwise: if you were in a lobby, rejoin it
-initNames(() => active && active.render());
+initNames(() => { onCountChange(); if (active) active.render(); });
+onCountChange();
 initChat();
 // Anyone who just came in via a link sees the Lobby window once: it says that
 // it worked, and that is where they enter their name.
@@ -467,3 +545,14 @@ $("boardIp").value = link.target();
 renderMode();
 renderSound(soundOn());
 link.start();
+initStats();
+// A link from another device's QR code: go straight to the statistics, the
+// code is already in the field there.
+// A fresh device without a name would otherwise open the Lobby window right
+// away - and it would then sit on top of the code.
+const openFromLink = () => { if (!fromLink()) return; $("players").classList.remove("show"); show("stats"); };
+openFromLink();
+window.addEventListener("hashchange", openFromLink);
+// Sync once on load: fetches games from other devices with the same code
+// and sends on whatever did not arrive last time.
+setTimeout(() => gameHistory.sync(), 3000);

@@ -1,4 +1,4 @@
-/* Online lobby: two browsers share one game.
+/* Online lobby: several browsers share one game.
 
    Each player throws at their own Autodarts board – the connection to it
    (core/link.js) stays unchanged. What is shared is the game state and the chat
@@ -8,16 +8,34 @@
    What is sent is not "who threw what" but the complete game state. The
    reason is in core/game.js: this.g holds the whole state and is cloned for
    "Undo" anyway – so it is fully serialisable. If only the throws were sent
-   and both sides kept calculating on their own, they would drift apart as soon
+   and every side kept calculating on its own, they would drift apart as soon
    as a mode rolls dice (Lockout, Fight Club, Tower Defence and three more
-   do) or the settings of the two browsers differ.
+   do) or the settings of the browsers differ.
 
-   Only the side that is currently throwing ("to throw") sends. The other one
-   takes what arrives and ignores its own board meanwhile. When the thrower
-   changes, the sender changes with the next state too – both read the same
-   value from g, so they always agree on it.
+   Only the browser that owns the throwing seat ("to throw") sends. The others
+   take what arrives and ignore their own board meanwhile. When the thrower
+   changes, the sender changes with the next state too – everyone reads the
+   same value from g, so they always agree on it.
 
-   The host is player 0, whoever joins is player 1.
+   ------------------------------------------------------------- The seats --
+   Up to four seats (A–D). The host decides which browser has which seats;
+   one browser can own several (two people at the same board). The
+   assignment travels as its own message "seats" – the server keeps the
+   last one and sends it again, like the game state.
+
+     seats   ID of the owner per seat, e.g. [hostId, hostId, guestId]
+     skip    IDs whose seats are skipped (browser gone, host chose
+             "skip"). If the browser comes back, the host takes it out
+             again by itself.
+     fixed   Names per seat that were taken along on a hand-over: a
+             handed-over seat keeps its old name and is not named after the
+             name fields of its new browser.
+     known   IDs that have been here before. Only someone new gets a free
+             seat automatically on joining – whoever the host made a
+             spectator stays one even after a reload.
+
+   The server reports which IDs are connected right now with every
+   presence message (ids). That is how the host sees whose browser is gone.
 
    ------------------------------------------------- Reloading mid-game --
    An F5 must not cost the game. Three things work together for that:
@@ -27,11 +45,13 @@
        on restore – the lobby then survived exactly one reload, and on the
        second you were left with nothing.
      * Your own ID lives in sessionStorage. It survives the reload
-       (otherwise you would take your own messages for someone else's), but
-       applies per tab – two tabs are two players.
-     * The server keeps the last state and the chat history and sends them
-       again on connect with replay=true. Replayed messages may also be your
-       own; duplicates are caught by the sequence number. */
+       (otherwise you would take your own messages for someone else's and
+       lose your seats), but applies per tab – two tabs are two
+       participants.
+     * The server keeps the last state, the seat assignment and the chat
+       history and sends them again on connect with replay=true. Replayed
+       messages may also be your own; duplicates are caught by the
+       sequence number. */
 
 const SEND_URL = "/api/lobby/send";
 const STORE = "darts.lobby";
@@ -43,6 +63,12 @@ const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 let mode = "off";      // "off" | "host" | "guest"
 let code = "";
 let peers = 0;
+let ids = [];          // IDs of the browsers connected right now (from the server)
+let seats = [];        // owner per seat
+let skip = [];         // skipped owners
+let known = [];        // IDs seen before
+let fixed = {};        // seat -> name, kept on a hand-over
+let busy = () => false;  // is a game running right now? (set by main.js)
 let es = null;
 let gen = 0;
 let lastSeq = 0;       // highest sequence number seen in this lobby
@@ -74,8 +100,35 @@ export const onLobby = (fn) => stateSubs.push(fn);
 
 export const isOnline = () => mode !== "off";
 export const isHost = () => mode === "host";
-export const myIndex = () => (mode === "guest" ? 1 : 0);
-export const snapshot = () => ({ mode, code, peers, index: myIndex(), together: peers >= 2 });
+export const myId = () => me;
+
+/* ---------- Seats ----------
+   Offline every seat belongs to this browser. */
+export const seatList = () => seats.slice();
+export const seatCount = () => seats.length;
+export const ownerOf = (p) => seats[p];
+export const owns = (p) => !isOnline() || seats[p] === me;
+export const mySeats = () => seats.map((id, p) => (id === me ? p : -1)).filter((p) => p >= 0);
+export const fixedName = (p) => (isOnline() ? fixed[p] || "" : "");
+/* Own seats whose names this browser fills in itself - without the
+   handed-over ones, which keep their name. */
+export const myNamedSeats = () => mySeats().filter((p) => !fixed[p]);
+/* Which (self-named) seat of its owner is p? That decides which of this
+   browser's names goes on the seat. */
+export const rankOf = (p) => seats.slice(0, p).filter((id, q) => id === seats[p] && !fixed[q]).length;
+export const connected = (id) => ids.includes(id);
+export const connectedIds = () => ids.slice();
+export const knownIds = () => known.slice();
+export const isSkipped = (p) => isOnline() && skip.includes(seats[p]) && !connected(seats[p]);
+/* Seat orphaned: its browser is no longer connected. */
+export const isGone = (p) => isOnline() && seats[p] !== undefined && !connected(seats[p]);
+/* First own seat – for the colour in the chat. */
+export const myFirstSeat = () => { const m = mySeats(); return m.length ? m[0] : 0; };
+
+export function setBusy(fn) { busy = fn; }
+
+export const snapshot = () => ({ mode, code, peers, ids: ids.slice(), seats: seats.slice(),
+  skip: skip.slice(), mine: mySeats(), together: peers >= 2 });
 
 function announce() { const s = snapshot(); stateSubs.forEach((f) => f(s)); }
 
@@ -120,10 +173,14 @@ function open(kind, c) {
   mode = kind;
   code = clean;
   lastSeq = 0;
+  seats = kind === "host" ? [me] : [];
+  skip = [];
+  known = [me];
   remember(kind, clean);
   gen += 1;
   const myGen = gen;
-  es = new EventSource("/api/lobby/stream?code=" + encodeURIComponent(clean));
+  es = new EventSource("/api/lobby/stream?code=" + encodeURIComponent(clean)
+    + "&me=" + encodeURIComponent(me));
   es.onmessage = (ev) => {
     if (myGen !== gen) return;
     let d;
@@ -132,7 +189,16 @@ function open(kind, c) {
     // Presence: the server reports it on its own as soon as someone comes or
     // goes. The host used to learn only on the next throw that the other
     // player was there at all.
-    if (d.hello || d.presence) { peers = d.peers || 0; return announce(); }
+    if (d.hello || d.presence) {
+      peers = d.peers || 0;
+      ids = Array.isArray(d.ids) ? d.ids.map(String) : ids;
+      // Tidy up only on the presence message, not already on "hello":
+      // the kept assignment (replay) still comes after it. Assigning here
+      // would, after a reload of the host, overwrite the seats he had
+      // given out before.
+      if (d.presence) hostTidy();
+      return announce();
+    }
 
     // Catch duplicates: if the SSE stream drops, the browser reconnects
     // by itself and gets the history a second time.
@@ -147,6 +213,9 @@ function open(kind, c) {
     // Chat lines always get through, your own too: that way the window shows
     // what the server really accepted.
     const own = d.from === me;
+    // The seat assignment is the same for everyone, the host himself too
+    // after a reload - hence before the echo check.
+    if (d.payload.kind === "seats") { adoptSeats(d.payload); return announce(); }
     if (own && !d.replay && d.payload.kind !== "chat") return;
     const msg = Object.assign({}, d.payload, { own, replay: !!d.replay });
     msgSubs.forEach((f) => f(msg));
@@ -160,6 +229,70 @@ function close() {
   gen += 1;
   if (es) { es.close(); es = null; }
   mode = "off"; code = ""; peers = 0; lastSeq = 0;
+  ids = []; seats = []; skip = []; known = []; fixed = {};
+}
+
+/* ---------- Seat assignment ---------- */
+
+function adoptSeats(m) {
+  if (Array.isArray(m.seats) && m.seats.length) seats = m.seats.map(String).slice(0, 4);
+  skip = Array.isArray(m.skip) ? m.skip.map(String) : [];
+  known = Array.isArray(m.known) ? m.known.map(String) : known;
+  fixed = m.fixed && typeof m.fixed === "object" ? m.fixed : {};
+}
+
+function sendSeats() {
+  if (!isHost()) return;
+  sendNow({ kind: "seats", seats: seats.slice(), skip: skip.slice(), known: known.slice(), fixed });
+}
+
+/* The host keeps the assignment up to date as soon as someone comes or goes:
+   newcomers get a free seat (as long as no game is running - mid-game the
+   number of players would change otherwise), and whoever comes back is
+   no longer skipped. */
+function hostTidy() {
+  if (!isHost()) return;
+  let changed = false;
+  ids.forEach((id) => {
+    if (known.includes(id)) return;
+    known.push(id);
+    changed = true;
+    if (!busy() && seats.length < 4 && !seats.includes(id)) seats.push(id);
+  });
+  const back = skip.filter((id) => connected(id));
+  if (back.length) { skip = skip.filter((id) => !back.includes(id)); changed = true; }
+  if (changed) sendSeats();
+}
+
+/* Host only: set the whole assignment (lobby window). */
+export function setSeats(list) {
+  if (!isHost()) return;
+  const clean = list.map(String).filter(Boolean).slice(0, 4);
+  if (!clean.length) return;
+  // Whoever gives a seat to someone new gives it away along with its name.
+  Object.keys(fixed).forEach((p) => { if (clean[p] !== seats[p]) delete fixed[p]; });
+  seats = clean;
+  sendSeats();
+  announce();
+}
+
+/* Skip the seats of a browser that has gone. */
+export function skipOwner(id) {
+  if (!isHost() || skip.includes(id)) return;
+  skip.push(id);
+  sendSeats();
+  announce();
+}
+
+/* Give the seats of a browser that has gone to another one. names are
+   the previous names per seat - the seats keep them. */
+export function handOver(from, to, names = []) {
+  if (!isHost() || !to) return;
+  seats.forEach((id, p) => { if (id === from && names[p]) fixed[p] = String(names[p]).slice(0, 14); });
+  seats = seats.map((id) => (id === from ? to : id));
+  skip = skip.filter((id) => id !== from);
+  sendSeats();
+  announce();
 }
 
 /* Really leave the lobby – only here is the entry in the browser removed. */
@@ -171,7 +304,7 @@ export function leave() {
 
 /* ---------- Sending ---------- */
 
-let busy = false;
+let sending = false;
 let queued = null;
 
 /* Game state: only one request at a time; anything that comes up meanwhile
@@ -180,17 +313,17 @@ let queued = null;
 export function send(payload) {
   if (!isOnline()) return;
   queued = payload;
-  if (busy) return;
+  if (sending) return;
   flush();
 }
 
 async function flush() {
   if (!queued || !isOnline()) return;
-  busy = true;
+  sending = true;
   const payload = queued;
   queued = null;
   await post(payload);
-  busy = false;
+  sending = false;
   if (queued) flush();
 }
 

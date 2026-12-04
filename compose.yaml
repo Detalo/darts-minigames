@@ -9,7 +9,13 @@ services:
       # (often the Docker network's gateway, e.g. 172.18.0.1). Without it the
       # rate limit counts all visitors as one.
       TRUSTED_PROXIES: "127.0.0.1"
+    volumes:
+      # The encrypted game history - the only thing the server writes.
+      - history:/data
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+
+volumes:
+  history:

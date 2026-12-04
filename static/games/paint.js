@@ -41,15 +41,16 @@ export default areaGame({
   title: "Paint Battle",
   icon: "drop",
   group: "mini",
-  blurb: "Two players paint the board – whoever holds more area at the end wins.",
+  blurb: "Every dart paints a splat – the most area wins.",
+  task: "Paint as much area as you can",
   roundsDef: C.rounds,
   rules: [
     "A bull-off decides who throws first. Each player plays 2–5 rounds (visits of 3 darts).",
     "Every dart paints a splat in the player's colour around where it lands. All splats have the same area, just different shapes.",
-    "Throw into your opponent's colour and you paint over it – the later dart is always on top.",
+    "Throw into someone else's colour and you paint over it – the later dart is always on top.",
     "Splats at the edge are cut off at the rim of the board and are worth less.",
     "A dart off the board paints nothing but still counts as thrown.",
-    "Whoever holds more area at the end wins.",
+    "Whoever holds the most area at the end wins.",
   ],
 
   init() {
@@ -65,12 +66,15 @@ export default areaGame({
     return { p, x: c.x || 0, y: c.y || 0, shape: t._shape };
   },
 
-  /* Count the areas: Player A red, Player B green, purely as counting colours. */
+  /* Count the areas. Every player paints with a pure counting colour: a red
+     value of 60, 120, 180 or 240 (A–D). Edges are drawn anti-aliased, so a pixel
+     only counts when it is mostly covered, and the player is the one with the
+     nearest red value. */
   count(blobs) {
-    const cx = this.cx, s = C.px / 2;
+    const cx = this.cx, s = C.px / 2, n = this.n();
     cx.clearRect(0, 0, C.px, C.px);
     blobs.forEach((b) => {
-      cx.fillStyle = b.p === 0 ? "#ff0000" : "#00ff00";
+      cx.fillStyle = `rgb(${(b.p + 1) * 60},0,0)`;
       cx.beginPath();
       blobPoints(b).forEach(([x, y], i) => {
         const px = s + x * s, py = s - y * s;
@@ -80,7 +84,8 @@ export default areaGame({
       cx.fill();
     });
     const px = cx.getImageData(0, 0, C.px, C.px).data;
-    let a = 0, b = 0, total = 0;
+    const hits = new Array(n).fill(0);
+    let total = 0;
     for (let y = 0; y < C.px; y++) {
       const dy = y - s + 0.5;
       for (let x = 0; x < C.px; x++) {
@@ -88,10 +93,12 @@ export default areaGame({
         if (dx * dx + dy * dy > s * s) continue;
         total++;
         const i = (y * C.px + x) * 4;
-        if (px[i] > 127) a++; else if (px[i + 1] > 127) b++;
+        if (px[i + 3] < 128) continue;
+        const p = Math.round(px[i] / 60) - 1;
+        if (p >= 0 && p < n) hits[p]++;
       }
     }
-    return [a / total, b / total];
+    return hits.map((h) => h / total);
   },
 
   paint(layer) {

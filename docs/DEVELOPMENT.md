@@ -41,12 +41,15 @@ via an agent on the player's home network. Which option suits when and what it n
 is in **[CONNECTING.md](CONNECTING.md)** – that is also the page you give to fellow players.
 
 In short:
-- **By hand** (transport `manual`): no connection at all, see above.
-- **Direct** (`static/core/link.js`, transport `direct`): the browser polls
+- **By hand** (transport `manual`, "By hand – no board" in the Board window): no
+  connection at all, see above.
+- **Direct** (`static/core/link.js`, transport `direct`, "Direct – board on the
+  same Wi-Fi"): the browser polls
   `http://IP:3180/api/state` at the rate of `UI.pollMs`. If Darts Minigames runs over https,
   the browser blocks that as mixed content – then you need either Chrome with
   its permission prompt or an https certificate in front of the board.
-- **Bookmark** (`static/bridge.js`, transport `agent`): the same deal as
+- **Bookmark** (`static/bridge.js`, mode `webtool`, "Bookmark – no download";
+  the same transport as the agent): the same deal as
   the agent, but without a file. The text is fetched in the Board window, the code and
   target address are filled in, and the whole thing sits as a `javascript:` URL
   on a link to drag into the bookmarks bar. It is clicked
@@ -54,7 +57,7 @@ In short:
   board, so neither mixed content nor the permission prompt applies, and it works
   in Firefox and Safari too. For this, `/api/agent/state` is the only path with
   `Access-Control-Allow-Origin: *` (see `Handler.OPEN`).
-- **Agent** (transport `agent`): runs at the player's place next to the board and
+- **Agent** (transport `agent`, "Agent – download"): runs at the player's place next to the board and
   reports the state outbound to the server. It comes in three flavours with the same
   behaviour (and for Windows additionally as a ready-made package with its own
   Python runtime, see `tools/build-windows-package.sh`) – so every system works without installing anything:
@@ -72,21 +75,44 @@ In short:
 
 ## Playing online
 
-Two players, two boards, one match. The **Lobby** window in the bar
-first asks the only thing that matters: "Two players, one board" or "Online
-against each other"? Whoever picks online has two ways ahead – **Open lobby**
-or enter the host's code. Both stay connected to their own
+Up to four players, one or more boards, one match. The **Lobby** window
+in the bar first asks the only thing that matters: together at one board
+(then: how many, 1–4) or online? Whoever picks online has two ways ahead –
+**Open lobby** or enter the host's code. Everyone stays connected to their own
 Autodarts board; nothing changes about the connection (core/link.js).
-The host is Player A, whoever joins is Player B.
+
+**Seats instead of roles.** Online there are the seats A–D, and the host decides
+in the Lobby window which browser has which (one choice per seat). A browser
+can own several seats – then several people play at the same board there, and
+that board throws for each of them. Whoever joins gets a free seat
+automatically, as long as no match is running; mid-game that would change the
+number of players. The assignment travels as its own message `seats` and is
+kept by the server just like the game state (header of core/lobby.js). If the
+number of players changes, the open game starts again.
+
+**Browser gone.** With every presence report the server says which browser ids
+are connected (`ids`). If the thrower's browser is gone, the host sees two
+buttons above the header: **Skip** (the seats automatically get empty visits
+that count as three missed darts until the browser is back) or **Hand over**
+to another browser (which then throws on; the seats keep their names). Back
+means: the same tab, reloaded – the id lives in sessionStorage. A tab that was
+closed and opened again is a new participant; the host gives it its seat back
+in the seat assignment.
+
+Each game says on its tile how many players it takes (`players: [min, max]` in
+the description). If the chosen number doesn't fit, the tile is faded. The
+order at the board is set by the bull-off (`g.order`); "taking turns" always
+means `after(p)` in core/game.js.
 
 The most convenient is the **invite link**: the host copies it from the
 Lobby window, the other player opens it and is in without typing anything
 (`?lobby=CODE`, evaluated in main.js). The parameter is removed from the
 address straight away, otherwise you would land back in this lobby after every reload.
 
-Online only your **own** name counts: you enter it in your own field,
-and what the other player is called comes from their side – with the score, and even
-before that with the first chat line.
+The name fields always belong to the people at **this** browser: at one board
+to everyone, online to your own seats. What the others are called comes from
+their browser itself (message `who`) – with the score, and even before that with
+the first chat line.
 
 **Reloading mid-game** costs nothing. That it once did was down to two
 things, both fixed: `restore()` deleted the stored entry via
@@ -99,14 +125,14 @@ of core/lobby.js.
 What is transmitted is the **game state**, not the individual throws. The reason:
 `this.g` holds the complete state and is cloned for undoing a visit
 anyway, so it is fully serialisable. If only the throws were
-transmitted and both sides computed on their own, they would drift apart
-as soon as a mode rolls dice – six of the ten do – or the settings of the
-two browsers differ.
+transmitted and every side computed on its own, they would drift apart
+as soon as a mode rolls dice – many of them do – or the settings of the
+browsers differ.
 
-The side that is currently throwing always sends. The other one takes it over and
-**ignores its own board meanwhile**; otherwise its own takeout would end the
+The browser that owns the throwing seat always sends. The others take it over and
+**ignore their own board meanwhile**; otherwise their own takeout would end the
 other player's visit. Whose turn it is lives in `g` (`thrower` or
-`bullPlayer`), and because both read the same `g`, they always agree
+`bullPlayer`), and because all of them read the same `g`, they always agree
 on it.
 
 **The overlays travel along.** Computing only happens on the side currently
@@ -116,7 +142,7 @@ at the player cards, they stood in front of their board waiting. That is why
 `next()` and `finish()` attach the message to the next published state
 (`mark()` in core/game.js), and the other side shows it once, sound included
 (`showNote()`, called from main.js as soon as the view is up). The identifier
-contains the own player number – otherwise one side would take the other's first
+contains the own browser id – otherwise one side would take the other's first
 message for its own, already shown one. Anything delivered late after a reload
 is only ticked off, not shown.
 
@@ -138,7 +164,10 @@ Online, two different rights hang on the game, and they are easily confused:
 | "Next" (complete the visit) | in their visit | in their visit |
 
 In `core/game.js` these are `mayConfigure()` (belongs to the host) and
-`inControl()` (depends on whose turn it is). Where one of them is missing, the button is
+`mayThrow()` (depends on whose turn it is: do I own the throwing seat?).
+`inControl()` says who computes and sends the next state – that is the
+same, except for a skipped seat: its empty visit is entered by the
+host. Where one of them is missing, the button is
 **disabled** rather than silently doing nothing – otherwise you press it and
 wonder. When a decision is pending that only the host can make,
 **"Waiting for the host"** is shown: in the settings panel above the board in place of the
@@ -191,11 +220,43 @@ when it comes back via the stream – so the window only shows what the server
 really accepted. Files: `core/chat.js`, looks under `.chat` in
 `style.css`.
 
+## History and statistics
+
+Every finished game is recorded as a short summary (game, settings, names,
+winner, darts, points and hits per player), so you can look up later who played
+how well. **Statistics** in the bar shows it: games and wins per player, the
+last games, and the code for backup and other devices.
+
+The history belongs to the device, not the server. On the first game the
+browser rolls a secret code (26 characters) and keeps it in its own storage.
+Two things are derived from the code with HKDF: an **id**, under which the
+block lies on the server, and an **AES-GCM key**, with which the browser
+encrypts the block. So the server only sees the id and an unreadable block –
+neither names nor games. Whoever enters the code on a second device lands on
+the same id and can read the block; that is how you get your history back after
+the browser storage was cleared. A QR code with a link makes copying it to a
+phone easy. If the code is gone, the history is gone – there is no way back.
+The limit: the page comes from this server, so this protects against a look at
+the files, not against a server that deliberately delivers different code.
+
+`server.py` keeps one file per id under `STATE_DIRECTORY/history` (systemd sets
+`STATE_DIRECTORY`; otherwise `data/history` next to the server). `GET
+/api/history?id=…` returns the block and its version, `POST /api/history`
+replaces it – but only if the browser knew the version it replaces (`base`);
+otherwise the answer is 409 and the browser fetches, merges (per game the newer
+entry wins) and tries again. Deleted games stay as a marker, otherwise another
+device would bring them back. The history keeps the last 1000 games.
+
+Files: `core/history.js` (code, encryption, sync), `core/statsview.js` (the
+page), `core/qr.js` (QR code as SVG, without a third-party library), the entry
+is written at the end of a game in `core/game.js`.
+
 ## Structure
 ```
 server.py            HTTP server: frontend and agent relay
-                     (/api/agent/state, /api/cmd, /api/state, /api/stream (SSE)).
-                     Never talks to a board itself.
+                     (/api/agent/state, /api/cmd, /api/state, /api/stream (SSE)),
+                     lobby (/api/lobby/...) and the encrypted game history
+                     (/api/history). Never talks to a board itself.
 static/              the frontend (ES modules, structure further down)
 static/bridge.js     the bookmark (see above): runs in the player's
                      browser on the Board Manager's page
@@ -237,8 +298,9 @@ static/
     building blocks every game uses:
     board.js         drawing the board, geometry, segments, markers, zoom, hit sound
     sound.js         plays cues from config.js
-    lobby.js         online lobby: shares game state and chat between two browsers,
-                     resuming after a reload
+    dom.js           tiny DOM helpers: $(id), svg(), esc()
+    lobby.js         online lobby: shares game state, seats and chat between the
+                     browsers, resuming after a reload
     chat.js          chat window bottom right – only during an online lobby
     link.js          board connection: transports "direct" and "agent",
                      behind them identical onState/onLink for all games
@@ -246,15 +308,24 @@ static/
     layout.js        creates menu tile and game view from the description
     icons.js         menu tile icons (inline SVG, spec.icon names the icon)
     area.js          kit for area games (Paint Battle, Conquest)
-    players.js       the Lobby window: player names and the online game
-                     ("Lobby" button in the bar)
+    players.js       the Lobby window: number of players, names, seat
+                     assignment, online game ("Lobby" button in the bar)
+    history.js       game history: secret code, encryption, sync with the server
+    statsview.js     the Statistics page (games, wins, the code and its QR code)
+    qr.js            QR code as SVG, without a third-party library
     prompt.js        prompt template for a new mode
     settings.js      Settings window (cog in the nav bar)
     theme.js         themes: list, board, player and marker colours
   games/
     index.js         list of all modes (= order in the menu) and the menu groups
-    x01.js lockout.js boccia.js paint.js conquest.js fight.js golf.js tower.js
-    callshot.js finish.js
+    classic:  x01.js lockout.js golf.js finish.js highscore.js halveit.js
+              clock.js shanghai.js
+    mini:     paint.js conquest.js campaign.js fight.js boccia.js callshot.js
+              vault.js
+    table:    connect4.js tictactoe.js ladder.js snooker.js billiards.js
+              horserace.js tugofwar.js testmatch.js quiz.js
+              (quiz-questions.js: the questions for Quiz Pot, not a game)
+    arcade:   blockparty.js zombies.js bubbles.js bomb.js kaiju.js tower.js
 ```
 
 The games know nothing about where the board state comes from: `core/link.js` always
@@ -275,14 +346,15 @@ export default defineGame({
   id: "mygame",               // also the prefix of all element ids
   title: "My Game",
   icon: "dart",               // tile icon, names in core/icons.js
-  group: "mini",              // menu group: "classic" | "mini"
+  group: "mini",              // menu group: "classic" | "mini" | "table" | "arcade"
+  players: [1, 4],            // how many can play (min, max)
   blurb: "Short text on the menu tile.",
   rules: ["Line 1", "Line 2"],
   setup: [{ key: "rounds", type: "select", label: "Rounds", options: [3, 5], def: 3 }],
   stats: [{ key: "score", kind: "big" }, { key: "info", kind: "small" }],
   side:  { title: "Visits", kind: "list" },   // or kind: "table"
 
-  newState(cfg) { return { score: [0, 0] }; },   // cfg = GAME[id] from config.js
+  newState(cfg) { return { score: this.arr(0) }; },   // cfg = GAME[id] from config.js
   onTurnEnd(darts) { /* ... */ },                // full control
   // or: onTurn(darts) + onRound(turns, msg) for "both throw, then evaluate"
   phaseText() {}, turnText() {}, stat(p) {}, box(t, i) {},
@@ -376,7 +448,15 @@ go back as far as the bull-off; how far is set in `config.js` under `UI.undoStep
 **Online, "Undo" stops at the current visit** – see "Who may do what" above.
 
 ## Status and open points
-Last changed (September 2026):
+Version 2.0:
+
+* **30 games** in four menu groups: Classic games, Mini-games, Table games and
+  Arcade (`MENU_GROUPS` in `games/index.js`).
+* **Up to four players**, at one board or online with the seats A–D; the host
+  can skip a browser that has gone or hand its seats over to another one.
+* **History and statistics**, encrypted in the browser, see above.
+
+Before that (September 2026):
 
 * **Lobby rebuilt**: the button is now called **Lobby**, the window first asks
   "two here or online" and only then shows what that option needs. Each

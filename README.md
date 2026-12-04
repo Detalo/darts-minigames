@@ -1,26 +1,23 @@
 # Darts Minigames
 
-**Ten darts games in the browser, with an [Autodarts](https://autodarts.io) board or just your mouse.**
+**30 darts games in the browser, with an [Autodarts](https://autodarts.io) board or just your mouse.**
 
 ![Paint Battle in progress](docs/images/game.png)
 
-Play a straight 501, or paint the board in your colour, defend a castle and roll
-for the jack. Two players at one board, or online against a friend.
+Play a straight 501, or paint the board in your colour, drop blocks, fight off
+zombies and race horses. One to four players at one board, or online with friends.
 
 ## The games
 
-| | Game | What happens |
-|---|---|---|
-| **Classics** | 501 | Bull off, then count down from 501. |
-| | Lockout | 501 with a twist: each round one number is drawn and blocked. |
-| | Darts Golf | 18 holes, hole N is number N. Fewest points wins. |
-| | Finish Duel | Same score left, one visit each to check out. The closer you get, the more points. |
-| **Mini-games** | Paint Battle | Every dart splashes paint. Most of the board in your colour wins. |
-| | Conquest | Each spot on the board belongs to the nearest dart. Hold the most ground. |
-| | Fight Club | Two fields each: hit theirs to take a life, hit yours to heal. |
-| | Boccia | Ten rounds. Every ball closer to the jack than their best one scores. |
-| | Tower Defence | The bull is your castle. Enemies march in over the numbers. |
-| | Call Shot | Your first dart is the call, the next ones must hit the same field. Hit fields burn out. |
+| | |
+|---|---|
+| **Classic games** | 501 · Lockout · Darts Golf · Finish Duel · High Score · Halve It · Around the Clock · Shanghai |
+| **Mini-games** | Paint Battle · Conquest · Fight Club · Boccia · Call Shot · Campaign · Vault |
+| **Table games** | Four in a Row · Tic-Tac-Toe · Billiards · Snooker · Ladders · Quiz Pot · Horse Race · Tug of War · Test Match |
+| **Arcade** | Tower Defence · Block Party · Zombies · Kaiju · Bubbles · Bomb |
+
+Every game explains its rules in the app, and most let you set the length and
+difficulty before you start.
 
 ## Play in a minute
 
@@ -35,7 +32,10 @@ for the jack. Two players at one board, or online against a friend.
 - **Tiny:** one Python file with the standard library, plain JavaScript, no build step.
 - **Four ways to the board:** by hand, direct from Chrome or Edge, a bookmark, or a
   small agent for Windows, macOS and Linux.
-- **Online lobby:** send an invite link and chat. The score follows both players live.
+- **Online lobby:** up to four players, an invite link and a chat. The score follows
+  everyone live.
+- **Statistics:** every finished game lands in your history. It is encrypted in your
+  browser before it reaches the server, and a code or QR code takes it to another device.
 - **Your look:** four colour themes, sounds, and a switch for less motion.
 
 ## More

@@ -17,6 +17,7 @@ import {
 import { $, esc } from "./dom.js";
 import { play } from "./sound.js";
 import { THEMES, applyAnim, applyTheme, themeOptions } from "./theme.js";
+import { RING_LEVELS } from "./board.js";
 
 /* Field shorthands. */
 const num = (path, label, min, max, step, unit, effect) =>
@@ -51,15 +52,15 @@ const sameCue = (a, b) => JSON.stringify(normCue(a)) === JSON.stringify(normCue(
 export const GROUPS = [
   {
     title: "Theme",
-    hint: "A theme also colours the board and both player colours – your own "
-      + "colours further down are overwritten.",
+    hint: "A theme also colours the board and the player colours – your own "
+      + "colours are overwritten.",
     fields: [
       sel("UI.theme", "Theme", themeOptions(), "board"),
       chk("UI.animations", "Motion and animations"),
     ],
   },
   {
-    title: "Overlays",
+    title: "Overlays", advanced: true,
     hint: "How long the large messages stay above the board.",
     fields: [
       num("UI.flashMs", "Player change and interim messages", 500, 20000, 100, "ms"),
@@ -68,7 +69,7 @@ export const GROUPS = [
     ],
   },
   {
-    title: "Zoom on the hit",
+    title: "Zoom on the hit", advanced: true,
     hint: "After every detected dart the board briefly zooms in.",
     fields: [
       num("BOARD.zoom.hold", "Hold time while zoomed", 0, 5000, 50, "ms"),
@@ -78,7 +79,7 @@ export const GROUPS = [
     ],
   },
   {
-    title: "Gameplay",
+    title: "Gameplay", advanced: true,
     fields: [
       num("UI.dartsPerTurn", "Darts per visit", 1, 6, 1, "", "game"),
       num("UI.undoSteps", "How far \"Undo\" goes back", 1, 200, 1, ""),
@@ -87,11 +88,14 @@ export const GROUPS = [
     ],
   },
   {
-    title: "Sounds",
+    title: "Sound",
+    fields: [num("SOUND.volume", "Volume", 0, 1, 0.05, "")],
+  },
+  {
+    title: "Sound cues", advanced: true,
     hint: "A cue is a sequence of notes – expand it to edit. Every change "
       + "is played straight away; for that the sound in the top bar has to be on (♫).",
     fields: [
-      num("SOUND.volume", "Volume", 0, 1, 0.05, ""),
       cue("hit", "Hit"),
       cue("turn", "Visit done / player change"),
       cue("win", "Win"),
@@ -106,10 +110,12 @@ export const GROUPS = [
     fields: [
       col("PLAYERS.colors.0", "Player A"),
       col("PLAYERS.colors.1", "Player B"),
+      col("PLAYERS.colors.2", "Player C"),
+      col("PLAYERS.colors.3", "Player D"),
     ],
   },
   {
-    title: "Board",
+    title: "Board", advanced: true,
     hint: "The colours live in the drawn image – it is rebuilt when they change.",
     fields: [
       col("BOARD.colors.bg", "Background", "board"),
@@ -127,7 +133,7 @@ export const GROUPS = [
   },
   {
     title: "Game mode defaults",
-    hint: "Applies from the next game on – the game's start window is then already set to this value and can still be changed there for that game.",
+    hint: "A game's setup window opens with these values – every value can still be changed there.",
     fields: [
       sel("GAME.x01.start", "x01 – starting score", [301, 501, 701, 1001], "game"),
       chk("GAME.x01.doubleOut", "x01 – Double-Out", "game"),
@@ -138,7 +144,7 @@ export const GROUPS = [
       sel("GAME.golf.holes", "Golf – holes", [9, 18], "game"),
       num("GAME.golf.miss", "Golf – points for a missed hole", 1, 12, 1, "", "game"),
       sel("GAME.fight.lives", "Fight Club – lives", [3, 5, 7, 10, 15], "game"),
-      sel("GAME.fight.rotate", "Fight Club – switch fields every n rounds", [1, 2, 3, 5, 99], "game"),
+      sel("GAME.fight.rotate", "Fight Club – switch fields every n rounds", [1, 2, 3, 5, [99, "never"]], "game"),
       num("GAME.boccia.rounds", "Boccia – rounds", 1, 20, 1, "", "game"),
       sel("GAME.paint.rounds", "Paint Battle – rounds per player", [2, 3, 4, 5], "game"),
       sel("GAME.conquest.rounds", "Conquest – rounds per player", [2, 3, 4], "game"),
@@ -153,10 +159,44 @@ export const GROUPS = [
         [["doubles", "Doubles (2–40)"], ["standard", "Standard (41–98)"],
           ["big", "Big (99–170)"], ["mixed", "Mixed (2–170)"]], "game"),
       chk("GAME.finish.hint", "Finish Duel – suggest a route on the board", "game"),
+      sel("GAME.blockparty.cycleMs", "Block Party – block changes every",
+        [[1500, "fast – 1.5 s"], [2500, "normal – 2.5 s"], [4000, "relaxed – 4 s"]], "game"),
+      sel("GAME.zombies.speed", "Zombies – speed",
+        [["slow", "slow"], ["normal", "normal"], ["fast", "fast"]], "game"),
+      sel("GAME.zombies.horde", "Zombies – horde", [[20, "20 zombies"], [40, "40 zombies"], [0, "endless"]], "game"),
+      sel("GAME.zombies.lives", "Zombies – base lives", [5, 10, 20], "game"),
+      sel("GAME.kaiju.floors", "Kaiju – floors per district", [3, 5, 8], "game"),
+      sel("GAME.kaiju.rounds", "Kaiju – rounds", [5, 8, 12], "game"),
+      sel("GAME.bubbles.limit", "Bubbles – time per visit", [[20, "20 s"], [30, "30 s"], [45, "45 s"]], "game"),
+      sel("GAME.bubbles.rounds", "Bubbles – rounds", [5, 8, 10], "game"),
+      sel("GAME.bomb.level", "Bomb – difficulty", [["easy", "easy"], ["medium", "medium"], ["hard", "hard"]], "game"),
+      sel("GAME.bomb.secs", "Bomb – time per wire", [[15, "15 s"], [25, "25 s"], [40, "40 s"]], "game"),
+      sel("GAME.bomb.lives", "Bomb – lives", [2, 3, 5], "game"),
+      sel("GAME.bomb.rounds", "Bomb – rounds", [3, 5, 8], "game"),
+      sel("GAME.quiz.secs", "Quiz Pot – time to answer", [[15, "15 s"], [25, "25 s"], [40, "40 s"]], "game"),
+      sel("GAME.quiz.rounds", "Quiz Pot – rounds", [3, 5, 8], "game"),
+      sel("GAME.tugofwar.goal", "Tug of War – distance to the line", [[150, "150 points"], [250, "250 points"], [400, "400 points"]], "game"),
+      sel("GAME.tugofwar.rounds", "Tug of War – rounds", [5, 7, 10], "game"),
+      sel("GAME.campaign.rounds", "Campaign – rounds", [5, 8, 12], "game"),
+      sel("GAME.campaign.level", "Campaign – what counts", RING_LEVELS, "game"),
+      sel("GAME.billiards.level", "Billiards – what counts", RING_LEVELS, "game"),
+      sel("GAME.horserace.goal", "Horse Race – race length", [[10, "10 steps"], [15, "15 steps"], [20, "20 steps"]], "game"),
+      sel("GAME.horserace.level", "Horse Race – what counts", RING_LEVELS, "game"),
+      sel("GAME.connect4.level", "Four in a Row – what counts", RING_LEVELS, "game"),
+      sel("GAME.testmatch.wickets", "Test Match – wickets per innings", [3, 5, 10], "game"),
+      sel("GAME.vault.safe", "Vault – size", [["small", "small (20–50)"], ["bank", "Bank (51–100)"], ["reserve", "Central bank (101–170)"]], "game"),
+      sel("GAME.vault.rounds", "Vault – rounds", [5, 8, 10], "game"),
+      sel("GAME.highscore.rounds", "High Score – rounds", [5, 10, 20], "game"),
+      chk("GAME.clock.jump", "Around the Clock – rings jump ahead", "game"),
+      chk("GAME.clock.bull", "Around the Clock – bull at the end", "game"),
+      sel("GAME.clock.level", "Around the Clock – what counts", RING_LEVELS, "game"),
+      sel("GAME.shanghai.rounds", "Shanghai – rounds", [[7, "7 (1–7)"], [10, "10 (1–10)"], [20, "20 (1–20)"]], "game"),
+      sel("GAME.tictactoe.legs", "Tic-Tac-Toe – games to win", [[1, "1 game"], [2, "2 games"], [3, "3 games"]], "game"),
+      sel("GAME.tictactoe.level", "Tic-Tac-Toe – what counts", RING_LEVELS, "game"),
     ],
   },
   {
-    title: "Your own game",
+    title: "Your own game", advanced: true,
     hint: "The template describes the platform to an AI and leaves room for your own "
       + "game idea – copy, fill in, send.",
     fields: [act("prompt", "Prompt template", "Copy to clipboard")],
@@ -229,15 +269,20 @@ function fieldHtml(f, showBadge) {
     `<span class="setIn">${input}<i>${esc(f.unit || "")}</i></span></label>`;   // <i> even when empty: keeps the column straight
 }
 
+/* At the top is what you really adjust; everything technical (durations, zoom,
+   sound cues, board colours ...) sits collapsed under "Advanced". */
 function formHtml() {
-  return GROUPS.map((g) => {
+  const group = (g) => {
     // If every field of a group has the same effect, the hint above says so –
     // then the badge on each row is left out.
     const mixed = g.fields.some((f) => f.effect !== g.fields[0].effect);
     return `<section class="setGroup"><h3>${esc(g.title)}</h3>` +
       (g.hint ? `<p class="hint">${esc(g.hint)}</p>` : "") +
       g.fields.map((f) => fieldHtml(f, mixed)).join("") + `</section>`;
-  }).join("");
+  };
+  return GROUPS.filter((g) => !g.advanced).map(group).join("") +
+    `<details class="setAdv"><summary>Advanced</summary>` +
+    GROUPS.filter((g) => g.advanced).map(group).join("") + `</details>`;
 }
 
 /* Take the value and only save what differs from the default. */

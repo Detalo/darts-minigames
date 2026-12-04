@@ -15,13 +15,46 @@ import boccia from "./boccia.js";
 import tower from "./tower.js";
 import callshot from "./callshot.js";
 import finish from "./finish.js";
+import connect4 from "./connect4.js";
+import blockparty from "./blockparty.js";
+import zombies from "./zombies.js";
+import kaiju from "./kaiju.js";
+import bubbles from "./bubbles.js";
+import ladder from "./ladder.js";
+import bomb from "./bomb.js";
+import snooker from "./snooker.js";
+import quiz from "./quiz.js";
+import tugofwar from "./tugofwar.js";
+import campaign from "./campaign.js";
+import billiards from "./billiards.js";
+import horserace from "./horserace.js";
+import testmatch from "./testmatch.js";
+import vault from "./vault.js";
+import highscore from "./highscore.js";
+import halveit from "./halveit.js";
+import clock from "./clock.js";
+import shanghai from "./shanghai.js";
+import tictactoe from "./tictactoe.js";
 
-export const games = [x01, lockout, golf, finish, paint, conquest, fight, boccia, tower, callshot];
+export const games = [
+  // Classic
+  x01, lockout, golf, finish, highscore, halveit, clock, shanghai,
+  // Mini-games: territory and fights
+  paint, conquest, campaign, fight, boccia, callshot, vault,
+  // Table games and sports
+  connect4, tictactoe, ladder, snooker, billiards, horserace, tugofwar, testmatch, quiz,
+  // Arcade: against the clock, with action
+  blockparty, zombies, bubbles, bomb, kaiju, tower,
+];
 export const byId = Object.fromEntries(games.map((g) => [g.id, g]));
 
 export const MENU_GROUPS = [
   { id: "classic", title: "Classic games",
     hint: "Scoring, doubles, finishes – the standard games at the board." },
   { id: "mini", title: "Mini-games",
-    hint: "Invented games around the board: territory, duels, defence." },
+    hint: "Take territory, call your shots, knock off lives – head to head." },
+  { id: "table", title: "Table games",
+    hint: "Well-known games played with darts: Four in a Row, Snooker, Billiards, Horse Race." },
+  { id: "arcade", title: "Arcade",
+    hint: "Against the clock, with action: falling blocks, zombies, bubbles, bombs." },
 ];

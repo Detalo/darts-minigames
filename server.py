@@ -18,6 +18,7 @@ browser) only needs the static files from here.
 Behind nginx: turn proxy_buffering off for /api/stream, otherwise the SSE
 stream never reaches the browser. Example in docs/CONNECTING.md.
 """
+import hashlib
 import json
 import os
 import queue
@@ -86,6 +87,18 @@ MAX_CHAT_NAME = 20
 # player only has to enter their board.
 PLACEHOLDER_ORIGIN = os.environ.get("PLACEHOLDER_ORIGIN", "https://darts.example.org")
 
+# Game history. The browser encrypts it before it gets here: all that lies
+# here per device is an unreadable blob under an id derived from the player's
+# secret code. Whoever reads this folder - us included - sees neither names
+# nor games, only how many blobs there are and how big they are.
+# Where it lives: systemd sets STATE_DIRECTORY (StateDirectory=darts-minigames),
+# otherwise a folder next to the server.
+HISTORY_DIR = os.path.join(os.environ.get("STATE_DIRECTORY") or os.path.join(HERE, "data"), "history")
+HISTORY_ID_RE = re.compile(r"^[0-9a-f]{64}$")
+HISTORY_BLOB_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+MAX_HISTORY_BODY = 768 * 1024   # one blob: a thousand games, packed, fit easily
+MAX_HISTORY_FILES = 5000
+
 # Whose X-Forwarded-For may we believe? Behind nginx all requests otherwise
 # come from the same address and rate limiting would be useless - but taking
 # it unchecked would be just as wrong, the header can be forged.
@@ -125,6 +138,46 @@ class RateLimit:
 # then share the allowance. It costs nothing in security: against 32^8
 # possible codes even 20/s is hopeless.
 limiter = RateLimit(rate=20.0, burst=60)
+# The history is written once after each game - nobody needs more.
+history_limiter = RateLimit(rate=0.5, burst=10)
+_history_lock = threading.Lock()
+
+
+def history_path(hid):
+    return os.path.join(HISTORY_DIR, hid + ".bin")
+
+
+def history_ver(blob):
+    return hashlib.sha256(blob.encode()).hexdigest()[:16]
+
+
+def history_get(hid):
+    try:
+        with open(history_path(hid), encoding="ascii") as f:
+            blob = f.read()
+    except OSError:
+        return None
+    return blob
+
+
+def history_put(hid, blob, base):
+    """Replace the blob - but only if the browser knew the version it is
+    replacing (base). Otherwise, when two devices play with the same code,
+    the second would not fetch the first one's history but overwrite it.
+    Returns: (status, new version)."""
+    with _history_lock:
+        old = history_get(hid)
+        if (history_ver(old) if old is not None else "") != (base or ""):
+            return 409, history_ver(old) if old is not None else ""
+        if old is None:
+            os.makedirs(HISTORY_DIR, mode=0o700, exist_ok=True)
+            if len(os.listdir(HISTORY_DIR)) >= MAX_HISTORY_FILES:
+                return 507, ""
+        tmp = history_path(hid) + ".tmp"
+        with open(tmp, "w", encoding="ascii") as f:
+            f.write(blob)
+        os.replace(tmp, history_path(hid))
+        return 200, history_ver(blob)
 
 
 class RoomsFull(Exception):
@@ -270,7 +323,10 @@ class Lobbies:
         self._lock = threading.Lock()
 
     def _new(self, now):
-        return {"msg": None, "chat": [], "seen": now, "subs": [], "seq": 0}
+        # who: the browser's id per stream - so the host sees who is there
+        # right now, not only how many. seats: the last seat assignment.
+        return {"msg": None, "seats": None, "chat": [], "seen": now, "subs": [],
+                "who": {}, "seq": 0}
 
     def _drop_dead(self, now):
         for code in [c for c, v in self._l.items()
@@ -317,13 +373,16 @@ class Lobbies:
                 del v["chat"][:-CHAT_KEEP]
             elif kind == "state":
                 v["msg"] = msg
+            elif kind == "seats":
+                v["seats"] = msg
             subs = list(v["subs"])
         self._fan(subs, msg)
         return len(subs), msg["seq"]
 
-    def subscribe(self, code):
-        """Subscribe. Returns our own bucket, the last game state and the
-        chat history - both may go out straight away."""
+    def subscribe(self, code, who=""):
+        """Subscribe. Returns our own bucket, what is kept (last game state,
+        seat assignment) and the chat history - all of it may go out
+        straight away."""
         q = queue.Queue(maxsize=100)
         with self._lock:
             if sum(len(v["subs"]) for v in self._l.values()) >= MAX_SUBS_TOTAL:
@@ -337,13 +396,16 @@ class Lobbies:
             if len(v["subs"]) >= MAX_SUBS_PER_ROOM:
                 return None, None, []
             v["subs"].append(q)
-            return q, v["msg"], list(v["chat"])
+            v["who"][q] = who
+            kept = [m for m in (v["msg"], v["seats"]) if m]
+            return q, kept, list(v["chat"])
 
     def unsubscribe(self, code, q):
         with self._lock:
             v = self._l.get(code)
             if v and q in v["subs"]:
                 v["subs"].remove(q)
+                v["who"].pop(q, None)
 
     def announce(self, code):
         """Tell everyone how many are listening right now. Called after
@@ -352,12 +414,30 @@ class Lobbies:
         with self._lock:
             v = self._l.get(code)
             subs = list(v["subs"]) if v else []
-        self._fan(subs, {"presence": True, "peers": len(subs)})
+            ids = self._ids(v)
+        self._fan(subs, {"presence": True, "peers": len(subs), "ids": ids})
+
+    @staticmethod
+    def _ids(v):
+        """The connected ids, each once - a browser that reloads briefly has
+        two streams until the old one drops off at the next keep-alive."""
+        if not v:
+            return []
+        out = []
+        for q in v["subs"]:
+            w = v["who"].get(q) or ""
+            if w and w not in out:
+                out.append(w)
+        return out
 
     def peers(self, code):
         with self._lock:
             v = self._l.get(code)
             return len(v["subs"]) if v else 0
+
+    def ids(self, code):
+        with self._lock:
+            return self._ids(self._l.get(code))
 
 
 rooms = Rooms()
@@ -448,14 +528,14 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _body(self):
+    def _body(self, limit=MAX_BODY):
         """Reads the body - but only up to MAX_BODY. Without a limit a single
         large request takes the service down; measured and fixed."""
         try:
             n = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             return None
-        if n < 0 or n > MAX_BODY:
+        if n < 0 or n > limit:
             return None
         if not n:
             return {}
@@ -473,9 +553,25 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
         if not self._rate_ok():
             return
-        body = self._body()          # always read it, otherwise keep-alive chokes
+        big = path == "/api/history"
+        body = self._body(MAX_HISTORY_BODY if big else MAX_BODY)   # always read it, otherwise keep-alive chokes
         if body is None:
             return self._json(413, {"error": "request too large"})
+
+        if big:
+            if not history_limiter.allow(self.client_ip()):
+                return self._too_many()
+            hid = str(body.get("id") or "")
+            blob = str(body.get("blob") or "")
+            if not HISTORY_ID_RE.match(hid) or not HISTORY_BLOB_RE.match(blob):
+                return self._json(400, {"error": "invalid"})
+            try:
+                code, ver = history_put(hid, blob, str(body.get("base") or ""))
+            except OSError:
+                return self._json(503, {"error": "saving failed"})
+            if code == 507:
+                return self._json(507, {"error": "server is full"})
+            return self._json(code, {"ok": code == 200, "ver": ver})
 
         if path == "/api/agent/state":
             code = self._code(body)
@@ -510,7 +606,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return self._json(400, {"error": "empty message"})
                 payload = {"kind": "chat", "text": text,
                            "name": str(payload.get("name") or "")[:MAX_CHAT_NAME],
-                           "i": 1 if payload.get("i") == 1 else 0,
+                           "i": payload.get("i") if payload.get("i") in (0, 1, 2, 3) else 0,
                            "t": time.time()}
             who = str(body.get("from") or "")[:40]
             try:
@@ -540,10 +636,20 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path.startswith("/api/") and not self._rate_ok():
             return
         if u.path == "/api/lobby/stream":
-            code = str((parse_qs(u.query).get("code") or [""])[0]).strip().upper()
+            qs = parse_qs(u.query)
+            code = str((qs.get("code") or [""])[0]).strip().upper()
             if not valid_code(code):
                 return self._json(400, {"error": "invalid lobby code"})
-            return self._lobby_stream(code)
+            me = re.sub(r"[^A-Za-z0-9]", "", str((qs.get("me") or [""])[0]))[:40]
+            return self._lobby_stream(code, me)
+        if u.path == "/api/history":
+            hid = str((parse_qs(u.query).get("id") or [""])[0])
+            if not HISTORY_ID_RE.match(hid):
+                return self._json(400, {"error": "invalid"})
+            blob = history_get(hid)
+            if blob is None:
+                return self._json(200, {"blob": "", "ver": ""})
+            return self._json(200, {"blob": blob, "ver": history_ver(blob)})
         if u.path.startswith("/download/"):
             return self._download(u.path[len("/download/"):])
         if u.path.endswith(".js") and ".." not in u.path:
@@ -711,10 +817,10 @@ class Handler(SimpleHTTPRequestHandler):
         finally:
             rooms.unsubscribe(code, q)
 
-    def _lobby_stream(self, code):
+    def _lobby_stream(self, code, me=""):
         """SSE for a lobby. The last state goes out straight away, so a
         joining browser does not have to wait for the next dart."""
-        q, last, chat = lobbies.subscribe(code)
+        q, kept, chat = lobbies.subscribe(code, me)
         if q is None:
             return self._json(503, {"error": "lobby full or server busy"})
         self.send_response(200)
@@ -724,7 +830,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         try:
-            self._sse({"hello": True, "code": code, "peers": lobbies.peers(code)})
+            self._sse({"hello": True, "code": code, "peers": lobbies.peers(code),
+                       "ids": lobbies.ids(code)})
             # Replay what the lobby has kept. replay=True tells the browser:
             # this is the past - so it may accept its own messages here (after
             # an F5 it no longer knows them), and whatever it has already seen
@@ -735,7 +842,7 @@ class Handler(SimpleHTTPRequestHandler):
             # already seen. If the chat came first - it is usually newer than
             # the last dart - the game state would fall off the end and the
             # match would be gone after the reload.
-            for m in sorted(chat + ([last] if last else []), key=lambda m: m["seq"]):
+            for m in sorted(chat + kept, key=lambda m: m["seq"]):
                 self._sse(dict(m, replay=True))
             lobbies.announce(code)
             while True:

@@ -1,7 +1,8 @@
 /* Lockout – 501 with one number that does not count right now.
 
    Before each round one of the 20 numbers is drawn and locked: it applies
-   to BOTH players and to the whole round (one visit per player). Hits on
+   to ALL players and to the whole round (one visit per player). With more
+   players the places are played out to the end, as in 501. Hits on
    the locked number do not count – optionally they ruin the whole visit.
    Everything else works as in 501: down to exactly zero, Double-Out if
    wanted, a bust is a bust.
@@ -14,7 +15,7 @@
    only changes between rounds (roll()), never during a visit – so the
    preview in evalTurn() stays free of randomness, and corrected or manually
    placed darts are handled correctly. */
-import { defineGame, OTHER } from "../core/game.js";
+import { defineGame } from "../core/game.js";
 import { ORDER, R, nameOf, numberWedge, scoreOf, segOf, wedge } from "../core/board.js";
 import { play } from "../core/sound.js";
 import { GAME, UI } from "../config.js";
@@ -24,16 +25,18 @@ export default defineGame({
   title: "Lockout",
   icon: "banned",
   group: "classic",
-  blurb: "501 with a catch: each round a random number is locked – hits on it do not count.",
+  players: [1, 4],
+  blurb: "Like 501, but each round one number does not count.",
   rules: [
-    "As in 501: bull-off, then both count down from the start score to exactly zero.",
-    "Before each round one of the 20 numbers is drawn and locked – the same one for both players.",
+    "As in 501: bull-off, then everyone counts down from the start score to exactly zero.",
+    "Before each round one of the 20 numbers is drawn and locked – the same one for all players.",
     "The whole number is locked: Single, Double and Triple. Bull and Bullseye are never locked.",
     "A dart on the locked number scores nothing – and it is still used up. Optionally it ruins the whole visit (configurable).",
     "A round is one visit per player; then a new number is drawn. The same number never comes up twice in a row.",
     "With Double-Out the last dart must be a double – if that exact double is locked, you have to set up another finish or wait a round.",
     "Bust: below zero, exactly 1 (with Double-Out) or zero without a double – the score reverts to before the visit and the remaining darts are lost.",
-    "First to zero wins the leg. The loser throws first in the next leg.",
+    "First to zero wins the leg. With more players the others play on for the remaining places until only one is left.",
+    "The last player of the previous leg throws first in the next one.",
   ],
   setup: [
     { key: "start", type: "select", label: "Start score", options: [301, 501, 701], def: GAME.lockout.start },
@@ -43,28 +46,37 @@ export default defineGame({
   ],
   stats: [
     { key: "score", kind: "big", init: String(GAME.lockout.start) },
-    { key: "avg", kind: "small", init: "Avg –" },
-    { key: "legs", kind: "small", init: "Legs 0" },
+    { key: "avg", kind: "small" },
+    { key: "legs", kind: "small" },
   ],
   side: { title: "Visits", kind: "list" },
   buttons: [{ key: "newLeg", label: "New leg", hidden: true, on() { this.nextLeg(); } }],
 
   newState(cfg) {
-    return { score: [cfg.start, cfg.start], darts: [0, 0], legs: [0, 0],
-             blocked: null, round: 1, said: "", log: [] };
+    return { score: this.arr(cfg.start), darts: this.arr(0), legs: this.arr(0),
+             place: this.arr(null), finished: [], blocked: null, round: 1, said: "", log: [] };
+  },
+
+  /* Whoever has already reached zero does not throw again in this leg. */
+  isOut(p) { return this.g.place && this.g.place[p] != null; },
+
+  placesText() {
+    const g = this.g;
+    if (this.n() <= 2) return "";
+    return g.finished.map((p, i) => `${i + 1}. ${this.name(p)}`).join(" · ") + " · ";
   },
 
   onStart(starter) { this.resetLeg(starter); },
-  startNote() { return `${this.g.start} · locked: ${this.g.blocked}`; },
+  startNote() { return `the ${this.g.blocked} is locked`; },
 
   /* ---------- Leg ---------- */
   resetLeg(starter) {
     const g = this.g;
-    g.score = [g.start, g.start];
-    g.darts = [0, 0];
-    g.starter = g.thrower = starter;
-    g.firstDone = false;
-    g.turns = [[], []];
+    g.score = this.arr(g.start);
+    g.darts = this.arr(0);
+    g.place = this.arr(null);
+    g.finished = [];
+    this.startRound(starter);
     g.round = 1;
     g.said = "";
     g.blocked = null;
@@ -75,8 +87,8 @@ export default defineGame({
   nextLeg() {
     this.resetLeg(this.g.legLoser);
     this.g.phase = "play";
-    this.next(this.name(this.g.thrower) + " to throw first",
-      `${this.g.start} · locked: ${this.g.blocked}`);
+    this.next(`New leg – ${this.name(this.g.thrower)} to throw first`,
+      `Everyone back on ${this.g.start} · the ${this.g.blocked} is locked`);
   },
 
   /* New locked number – never the same one twice in a row. */
@@ -132,16 +144,23 @@ export default defineGame({
     const m = e.marks[e.marks.length - 1] || {};
     if (m.kind === "block" || m.kind === "blockBust") {
       play("miss");
-      this.flash("Locked", `The ${g.blocked} does not count this round` +
-        (m.kind === "blockBust" ? " – visit ruined" : ""));
+      this.flash(`The ${g.blocked} is locked`, m.kind === "blockBust"
+        ? "The whole visit does not count" : "This dart does not count");
       if (m.kind === "blockBust") g.said = "bust";
       return;
     }
     const key = e.bust ? "bust" : e.out ? "out" : "";
     if (!key || key === g.said) return;
     g.said = key;
-    if (e.bust) { this.flash("BUST", `${this.name(g.thrower)} stays on ${e.start}`); play("miss"); }
-    else { this.flash("Checkout!", `${this.name(g.thrower)} wins the leg`); play("win"); }
+    if (e.bust) {
+      this.flash("Bust", `${this.name(g.thrower)} stays on ${e.start} – the remaining darts do not count`);
+      play("miss");
+    }
+    else {
+      this.flash("Checkout!", `${this.name(g.thrower)} ` +
+        (!g.finished.length ? "wins the leg" : `takes place ${g.finished.length + 1}`));
+      play("win");
+    }
   },
 
   /* ---------- Visit ---------- */
@@ -155,17 +174,23 @@ export default defineGame({
       sum: e.bust ? 0 : e.start - e.rest, bust: e.bust, hits: blocked, rest: g.score[p] });
     g.said = "";
 
-    if (e.out) {                                     // leg won
-      g.legs[p]++;
-      g.legLoser = OTHER(p);                         // the loser throws first in the next leg
-      this.finish(this.name(p) + " wins the leg",
-        `Legs ${g.legs[0]} : ${g.legs[1]} · "New leg" starts the next one`);
-      return null;
+    if (e.out) {                                     // reached zero: give out a place
+      g.finished.push(p);
+      g.place[p] = g.finished.length;
+      if (g.finished.length === 1) g.legs[p]++;
+      const rest = this.active();
+      if (rest.length <= 1) {                        // leg over
+        rest.forEach((q) => { g.finished.push(q); g.place[q] = g.finished.length; });
+        g.legLoser = g.finished[g.finished.length - 1];   // the last one throws first in the next leg
+        this.finish(this.n() === 1 ? `Leg done in ${g.darts[g.finished[0]]} darts` : this.name(g.finished[0]) + " wins the leg",
+          this.placesText() + `Legs ${this.stand(g.legs)} · "New leg" starts the next one`);
+        return null;
+      }
+      return { main: `${this.name(p)} is out – place ${g.place[p]}`, cue: "win" };
     }
     return {
       main: `${this.name(p)}: ` + (e.bust ? "Bust" : `${e.start - e.rest} points`),
-      sub: `${g.score[p]} left` + (blocked ? ` · ${blocked}x on the locked ${g.blocked}` : "") +
-        ` · ${this.name(OTHER(p))} to throw`,
+      sub: `${g.score[p]} left` + (blocked ? ` · ${blocked}× on the locked ${g.blocked}` : ""),
       cue: e.bust ? "miss" : "turn",
     };
   },
@@ -174,11 +199,10 @@ export default defineGame({
   onRound() {
     const g = this.g;
     g.round++;
-    g.thrower = g.starter;
+    this.startRound(g.starter);
     this.roll();
-    this.next(`Locked: ${g.blocked}`,
-      `Round ${g.round} · ${this.name(g.thrower)} to throw · ` +
-      `${g.score[0]} : ${g.score[1]}`);
+    this.next(`Round ${g.round}: the ${g.blocked} is locked`,
+      `${this.name(g.thrower)} to throw first · Score ${this.stand(g.score)}`);
   },
 
   /* ---------- Display ---------- */
@@ -188,16 +212,15 @@ export default defineGame({
   phaseText() {
     const g = this.g;
     return g.phase === "done" ? "Leg over"
-      : `${g.start} · Round ${g.round} · locked: ${g.blocked}`;
+      : `Round ${g.round} · the ${g.blocked} is locked`;
   },
 
   turnText() {
     const g = this.g;
-    if (g.phase === "done") return `Legs ${g.legs[0]} : ${g.legs[1]}`;
+    if (g.phase === "done") return `Legs ${this.stand(g.legs)}`;
     const e = this.live();
-    return `${this.name(g.thrower)} to throw (${this.pending.length} / ${UI.dartsPerTurn} darts)` +
-      (this.pending.length ? (e.bust ? " · BUST" : ` · ${e.rest} left`) : "") +
-      ` · ${g.blocked} is locked`;
+    // The remaining score and the locked number are already on the card and in the header.
+    return this.pending.length && e.bust ? "BUST" : "";
   },
 
   stat(p) {
@@ -205,9 +228,10 @@ export default defineGame({
     const e = bull ? null : this.live();
     const mine = !bull && g.phase === "play" && p === g.thrower && e && !e.bust;
     return {
-      score: bull ? g.start : (mine ? e.rest : g.score[p]),
-      legs: "Legs " + g.legs[p],
-      avg: "Avg " + (g.darts[p] ? ((g.start - g.score[p]) / g.darts[p] * 3).toFixed(1) : "–"),
+      score: bull ? g.start : (g.place[p] != null && g.phase === "play" ? "#" + g.place[p] : (mine ? e.rest : g.score[p])),
+      // Empty values stay empty – the line then disappears (style.css).
+      legs: g.legs.some((v) => v) ? "Legs " + g.legs[p] : "",
+      avg: g.darts[p] ? "Avg " + ((g.start - g.score[p]) / g.darts[p] * 3).toFixed(1) : "",
     };
   },
 
@@ -230,13 +254,14 @@ export default defineGame({
     return { main: scoreOf(t), sub: nm };
   },
 
-  /* The locked number is covered and outlined in red – you should see it
-     while aiming, not only in the display below the board. */
+  /* The locked number is covered in dark blue and outlined in red – you should
+     see it while aiming, not only in the display below the board. The same blue
+     as the burnt fields in "Call Shot"; black got lost on the dark segments. */
   paint(layer) {
     const g = this.g;
     const i = ORDER.indexOf(g.blocked);
     if (i < 0) return;
-    const cover = numberWedge(g.blocked, R.obull, R.dOut, "#05070c", 0.72);
+    const cover = numberWedge(g.blocked, R.obull, R.dOut, "#1e3a8a", 0.85);
     if (cover) layer.appendChild(cover);
     layer.appendChild(wedge(R.obull, R.dOut, i * 18 - 9, i * 18 + 9, "none",
       { stroke: UI.bad, "stroke-width": 0.012, opacity: 0.85 }));

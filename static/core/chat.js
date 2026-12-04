@@ -1,4 +1,4 @@
-/* Chat between the two players of an online lobby.
+/* Chat between the browsers of an online lobby.
 
    It is only visible while you are online: a speech bubble in the bottom right,
    a click opens the window. During a local game there is nothing to write,
@@ -18,14 +18,14 @@
 import { UI } from "../config.js";
 import { $, esc } from "./dom.js";
 import * as lobby from "./lobby.js";
-import { notePeerName, playerName } from "./players.js";
+import { browserLabel, notePeerName, playerName } from "./players.js";
 import { play } from "./sound.js";
 
 const MAX_LINES = 200;        // in the window; the server keeps fewer anyway
 
 let open = false;
 let unread = 0;
-let lastPeers = 0;
+let lastIds = null;        // who was here last time (not counting yourself)
 
 const clock = (t) => new Date((t || Date.now() / 1000) * 1000)
   .toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -44,11 +44,14 @@ function add(html) {
   if (stick || open) toBottom();
 }
 
-/* A line from a person. The player colour comes from the slot (0/1), so
+/* Seat from a chat line - 0 to 3, anything else becomes A. */
+const seatOf = (msg) => ([0, 1, 2, 3].includes(msg.i) ? msg.i : 0);
+
+/* A line from a person. The player colour comes from the seat, so
    you can see at a glance who wrote it. */
 function line(msg) {
   const own = !!msg.own;
-  const p = msg.i === 1 ? 1 : 0;
+  const p = seatOf(msg);
   const who = msg.name || playerName(p);
   // "fresh" slides the line in. Replayed lines do not get it:
   // otherwise after a reload the whole history would slide in at once.
@@ -75,8 +78,8 @@ function pop(msg) {
   const ms = UI.chatPopMs;
   if (!box || !(ms > 0)) return;
   const el = document.createElement("div");
-  el.className = "chatPop p" + (msg.i === 1 ? 1 : 0);
-  el.innerHTML = `<span class="cwho">${esc(msg.name || playerName(msg.i === 1 ? 1 : 0))}</span>`
+  el.className = "chatPop p" + seatOf(msg);
+  el.innerHTML = `<span class="cwho">${esc(msg.name || playerName(seatOf(msg)))}</span>`
     + `<span class="ctext">${esc(msg.text)}</span>`;
   // A click leads to where you can reply - the obvious move when something
   // has just popped up.
@@ -102,10 +105,12 @@ function dropAll() {
 }
 
 /* The window's header: who you are writing to. */
+function others(snap) { return snap.ids.filter((id) => id !== lobby.myId()); }
 function head() {
   const snap = lobby.snapshot();
+  const list = others(snap);
   $("chatPeer").textContent = snap.mode === "off" ? "Chat"
-    : snap.together ? "Chat with " + playerName(snap.index === 0 ? 1 : 0)
+    : list.length ? "Chat with " + list.map((id) => browserLabel(id)).join(", ")
     : "Chat – nobody here yet";
 }
 
@@ -133,7 +138,7 @@ lobby.onMessage((msg) => {
   // can bring the other player's name – players.js has already taken it
   // over, because its module is loaded before this one. So redraw the header.
   if (msg.kind !== "chat") return head();
-  if (!msg.own) notePeerName(msg.i === 1 ? 1 : 0, msg.name);
+  if (!msg.own) notePeerName(seatOf(msg), msg.name);
   add(line(msg));
   head();
   if (msg.own || msg.replay) return;      // your own and replayed lines are no bother
@@ -149,16 +154,44 @@ lobby.onLobby((snap) => {
     dropAll();
     setUnread(0);
     setOpen(false);
-    lastPeers = 0;
+    lastIds = null;
     return;
   }
   head();
   // Only report comings and goings when something really changed. The
   // server counts open streams, and a stream whose browser is gone is only
-  // noticed on the next write - so the counter may flicker.
-  if (snap.peers >= 2 && lastPeers < 2) add(note("Your opponent is here."));
-  else if (snap.peers < 2 && lastPeers >= 2) add(note("Your opponent has left."));
-  lastPeers = snap.peers;
+  // noticed on the next write - so the list may flicker. The very first
+  // state reports nothing, that would only be the starting point.
+  const now = others(snap);
+  if (lastIds) {
+    now.filter((id) => !lastIds.includes(id)).forEach(hello);
+    lastIds.filter((id) => !now.includes(id))
+      .forEach((id) => { hellos.delete(id); add(note(`${label(id)} has left.`)); });
+  }
+  lastIds = now;
+});
+
+/* "… is here" only once the name is known: the server reports presence
+   right away, the name arrives a moment later with the new browser's
+   introduction. If it does not come, after a few seconds there is at
+   least "A player is here". */
+const hellos = new Map();
+const label = (id) => browserLabel(id).replace(/ \(gone\)$/, "");
+function hello(id) {
+  if (hellos.has(id)) return;
+  hellos.set(id, setTimeout(() => {
+    if (!hellos.has(id)) return;
+    hellos.delete(id);
+    const n = label(id);
+    add(note(n === "Guest" ? "A player is here." : `${n} is here.`));
+  }, 3000));
+}
+lobby.onMessage((msg) => {
+  if (!msg || msg.kind !== "who" || !hellos.has(msg.id)) return;
+  clearTimeout(hellos.get(msg.id));
+  hellos.delete(msg.id);
+  // players.js has already taken over the name - its module runs first.
+  add(note(`${label(msg.id)} is here.`));
 });
 
 /* ---------- Controls ---------- */
@@ -173,12 +206,17 @@ export function initChat() {
     const text = el.value.trim();
     if (!text) return;
     el.value = "";
-    const i = lobby.myIndex();
-    lobby.sendChat(text, playerName(i), i);
+    // Without a seat of your own (spectator) your own first name goes there,
+    // not the name of whoever sits in seat A.
+    const i = lobby.myFirstSeat();
+    const name = lobby.mySeats().length ? playerName(i)
+      : browserLabel(lobby.myId()).replace(/ \(you\)$/, "");
+    lobby.sendChat(text, name, i);
   };
 
   // Escape only closes the chat, not the whole page - and only when it is
   // open, otherwise it takes the key away from the window handling in main.js.
+
   $("chatText").onkeydown = (ev) => {
     if (ev.key === "Escape") { ev.stopPropagation(); setOpen(false); }
   };

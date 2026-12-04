@@ -17,17 +17,18 @@ export default areaGame({
   title: "Conquest",
   icon: "claim",
   group: "mini",
-  blurb: "Every point on the board belongs to the nearest dart – whoever holds more territory wins.",
+  blurb: "Every point belongs to the nearest dart – the most territory wins.",
+  task: "Take the most territory",
   roundOptions: [2, 3, 4],
   roundsDef: C.rounds,
   winVerb: "conquers the board",
   rules: [
     "A bull-off decides who throws first. Each player plays 2–4 rounds.",
     "The whole board is always divided up: every point belongs to the player whose dart is closest to it.",
-    "The map is recalculated after every dart – a dart right next to an opponent's cuts off its territory.",
+    "The map is recalculated after every dart – a dart right next to someone else's cuts off its territory.",
     "Your own darts take territory from each other: spreading out pays, grouping does not.",
     "A dart off the board conquers nothing.",
-    "Whoever holds more territory at the end wins.",
+    "Whoever holds the most territory at the end wins.",
   ],
 
   init() {
@@ -42,7 +43,8 @@ export default areaGame({
   map(darts) {
     const n = C.px, s = n / 2;
     const own = new Int8Array(n * n).fill(-1);
-    let a = 0, b = 0, total = 0;
+    const hits = new Array(this.n()).fill(0);
+    let total = 0;
     for (let y = 0; y < n; y++) {
       const py = -(y - s + 0.5) / s;                 // pixel -> board coordinate
       for (let x = 0; x < n; x++) {
@@ -56,10 +58,10 @@ export default areaGame({
           if (d < best) { best = d; who = darts[i].p; }
         }
         own[y * n + x] = who;
-        if (who === 0) a++; else if (who === 1) b++;
+        if (who >= 0 && who < hits.length) hits[who]++;
       }
     }
-    return { own, area: [a / Math.max(1, total), b / Math.max(1, total)] };
+    return { own, area: hits.map((h) => h / Math.max(1, total)) };
   },
 
   count(darts) { return this.map(darts).area; },

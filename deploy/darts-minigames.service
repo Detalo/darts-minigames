@@ -19,7 +19,14 @@ ExecStart=/usr/bin/python3 /opt/darts-minigames/server.py
 Restart=always
 RestartSec=3
 
-# The service only reads files and opens one port - it needs nothing more.
+# The encrypted game history: systemd creates /var/lib/darts-minigames, owned
+# by the service user and writable despite ProtectSystem=strict, and passes it
+# to the server as STATE_DIRECTORY.
+StateDirectory=darts-minigames
+StateDirectoryMode=0700
+
+# Apart from that the service only reads files and opens one port - it needs
+# nothing more.
 NoNewPrivileges=true
 PrivateTmp=true
 PrivateDevices=true

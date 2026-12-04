@@ -31,8 +31,21 @@ Existing modes for reference, to show what already exists (don't invent them aga
 area on the board), `boccia` (as close as possible to a target), `tower`
 (co-op tower defence, the bull is the castle, see pattern B below), `callshot`
 (the first dart calls a segment, the remaining ones must confirm it,
-hit segments burn out), `finish` (checkout training for two: both
-get the same remaining score and one visit to finish it).
+hit segments burn out), `finish` (checkout training: everyone
+gets the same remaining score and one visit to finish it), `highscore` (most points
+win), `halveit` (nine fixed targets, missing one halves your score), `clock`
+(1 to 20 in order), `shanghai` (round N aims at N), `campaign` (conquer neighbouring
+numbers from your own), `vault` (bring a code to exactly zero with three darts),
+`connect4` (each dart drops a disc, four in a row), `tictactoe` (hit a field's number
+to place your mark), `billiards` (seven own balls in order, then the eight in the
+bull), `snooker` (red, then a colour), `ladder` (snakes and ladders, the ring decides
+how far you move), `quiz` (three darts fill the pot, a question decides who gets it),
+`horserace` (your number drives your horse), `tugofwar` (every point pulls the rope
+your way), `testmatch` (cricket: runs over 40, wickets in the bull), `blockparty`
+(falling blocks: shape, rotation and column with three darts), `zombies` (hit their
+target before they reach the base), `kaiju` (wreck the city as a giant monster),
+`bubbles` (pop floating bubbles against the clock), `bomb` (three wires, three darts,
+one clock).
 
 ---
 
@@ -50,22 +63,35 @@ config.js        ALL settings: radii, colours, player colours, sounds,
                   defaults per game mode (GAME.<id>)
 index.html       skeleton only: nav bar, menu, modals
 main.js          builds menu + game views, wires up navigation and stream
+style.css        all looks, the themes as [data-theme] blocks
+bridge.js        the bookmark that runs on the Board Manager's page
 core/
   board.js       drawing the board, geometry, segments, markers, zoom, hit sound
   sound.js       plays cues from config.js (play("hit") etc.)
+  dom.js         tiny DOM helpers: $(id), svg(), esc()
   link.js        board connection: by hand, direct, bookmark, agent
   game.js        base of all game modes (defineGame, GameBase) – see below
   layout.js      creates menu tile and game view from the description
   icons.js       menu tile icons (inline SVG); icon: "<name>" picks one
   area.js        kit for area games (Paint Battle, Conquest)
-  players.js     player names (window on start, "Lobby" button in the bar)
+  players.js     the Lobby window: number of players, names, seats ("Lobby" in the bar)
+  lobby.js       online lobby: game state, seats and chat between the browsers
+  chat.js        chat window, only during an online lobby
+  history.js     game history, encrypted in the browser, synced via /api/history
+  statsview.js   the Statistics page
+  qr.js          QR code as SVG (for the history code)
+  prompt.js      prompt template for a new mode
   settings.js    Settings window (cog), GROUPS = list of knobs
   theme.js       themes: list, board, player and marker colours
 games/
   index.js       list of all modes (= order in the menu) – register here!
                  The menu groups (MENU_GROUPS) are there too
-  x01.js, lockout.js, boccia.js, paint.js, conquest.js, fight.js, golf.js,
-  tower.js, callshot.js, finish.js
+  x01.js, lockout.js, golf.js, finish.js, highscore.js, halveit.js, clock.js,
+  shanghai.js, paint.js, conquest.js, campaign.js, fight.js, boccia.js,
+  callshot.js, vault.js, connect4.js, tictactoe.js, ladder.js, snooker.js,
+  billiards.js, horserace.js, tugofwar.js, testmatch.js, quiz.js,
+  quiz-questions.js (the questions for quiz.js, not a mode), blockparty.js,
+  zombies.js, bubbles.js, bomb.js, kaiju.js, tower.js
 ```
 
 **A new mode is exactly one file in `games/` plus one entry in
@@ -86,6 +112,7 @@ export default defineGame({
   title: "My Game",
   icon: "dart",                    // tile icon – names are in core/icons.js
   group: "mini",                   // menu group, see MENU_GROUPS in games/index.js
+  players: [1, 4],                 // how many can play (min, max)
   blurb: "Short text on the menu tile.",
   rules: ["Line 1", "Line 2"],      // for the "i"/Rules button
 
@@ -97,7 +124,7 @@ export default defineGame({
   ],
   side: { title: "Visits", kind: "list" },      // log/table alongside (optional)
 
-  newState(cfg) { return { score: [0, 0] }; },  // cfg = GAME[id] from config.js
+  newState(cfg) { return { score: this.arr(0) }; },  // cfg = GAME[id] from config.js
   onStart(p) { /* bull-off decided, p starts (optional) */ },
 
   onTurnEnd(darts) { /* full control over a completed visit */ },
@@ -111,8 +138,13 @@ export default defineGame({
 And in `games/index.js`:
 ```js
 import mygame from "./mygame.js";
-export const games = [x01, lockout, golf, finish, paint, conquest, fight, boccia, tower, callshot, mygame];
+export const games = [
+  x01, lockout, /* … */
+  paint, conquest, /* … */ mygame,
+  /* … */
+];
 ```
+(Put it in the block of its menu group; the order in the list is the order in the menu.)
 
 ### Full contract of `defineGame` (from `core/game.js`)
 
@@ -127,8 +159,12 @@ Optional:
   `"castle"`). If missing or unknown, the tile shows the dart;
   a new icon is added in `core/icons.js` (24x24, strokes only).
 - `group` – which heading the tile appears under in the menu: `"classic"`
-  (scoring, doubles, finishes) or `"mini"` (invented games). Default: `"mini"`.
-  The list of groups is in `games/index.js` (MENU_GROUPS).
+  (scoring, doubles, finishes), `"mini"` (invented head-to-head games), `"table"`
+  (well-known games played with darts) or `"arcade"` (against the clock, with
+  action). Default: `"mini"`. The list of groups is in `games/index.js` (MENU_GROUPS).
+- `players` – `[min, max]` number of players, default `[1, 4]`. If the chosen number
+  doesn't fit, the tile is faded.
+- `isOut(p)` – is `p` out? Such players are skipped when taking turns.
 - `setup[]` – `{key, type: "check"|"select"|"number", label, def, options?, suffix?, min?, max?}`.
   `key` automatically ends up in `this.g` (`this.g[key]`).
 - `stats[]` – `{key, kind: "big"|"small"|"nums", init?, color?}` for the player cards;
@@ -153,14 +189,21 @@ What the base (`GameBase`) already does without a mode having to do anything:
 reading the setup panel, bull-off, taking darts from the board stream, takeout
 detects the end of a visit, manually placing/moving a dart by click/drag,
 zoom on the hit, sounds, overlays (`this.flash`, `this.next`, `this.finish`),
-player names (`this.name(p)`, `this.col(p)`), determining the winner (`this.leader`,
-`this.winnerText`, `this.versus`), `this.hits(darts)`, and the **Undo** button
+player names (`this.name(p)`, `this.col(p)`), the players (`this.seats()`, one entry
+per player with `this.arr(v)`, whose turn is next with `this.after(p)`), determining
+the winner (`this.leader`, `this.rank`, `this.winnerText`, `this.versus`, `this.stand`),
+`this.hits(darts)`, the entry in the game history at the end, and the **Undo** button
 (`this.stepBack()`/`this.undo()` – saves a deep copy of `this.g` before every
 scoring step and puts the darts back for correction).
 
 > **The entire game state must live in `this.g`**, otherwise it doesn't come back
 > with the "Undo" button. Exception: working material without game state,
 > e.g. a canvas (see `init()` in `paint.js`).
+
+> **One to four players.** `this.g.n` is the number of players of this match.
+> Taking turns always means `this.after(p)` (follows the bull-off order `g.order`
+> and skips players who are out) – never compute `1 - p` or use `OTHER(p)`, that
+> is only right for two.
 
 ---
 
@@ -287,8 +330,8 @@ Come up with a game concept of your own for this platform that is coherent and
 doesn't exist yet (see the list of existing modes above) – the inspiration
 above is at most a loose starting point, not a requirements document. It may well
 be unusual; more important than originality is that it plays well with real
-darts throws (not too dead, not too chaotic) and fits the reality of two players at
-the same board (see pattern A/B above, depending on how the idea
+darts throws (not too dead, not too chaotic) and fits the reality of one to four
+players at the same board (see pattern A/B above, depending on how the idea
 works).
 
 Then implement the mode completely (one file in `games/` + entry in

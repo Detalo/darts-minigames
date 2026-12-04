@@ -2,6 +2,23 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org).
 
+## 2.0.0 – 2026-12-04
+
+- 20 new games, 30 in all, in four groups: classic games, mini-games, table games
+  and arcade. New: High Score, Halve It, Around the Clock, Shanghai, Campaign, Vault,
+  Four in a Row, Tic-Tac-Toe, Billiards, Snooker, Ladders, Quiz Pot, Horse Race,
+  Tug of War, Test Match, Block Party, Zombies, Kaiju, Bubbles and Bomb.
+- One to four players instead of two, at one board and online. The lobby keeps the
+  seats, shows who is connected, and a player who has left can be skipped or handed over.
+- Game history and statistics. The browser encrypts the history; the server stores it
+  as an unreadable file per device (`/api/history`). A backup code or QR code moves it
+  to another device.
+- **Hosting:** the server now writes the history to `$STATE_DIRECTORY/history`. The
+  systemd unit sets `StateDirectory=darts-minigames`, and Docker mounts a `history`
+  volume at `/data`. See SECURITY.md.
+- Board window: clearer names for the four ways to connect, and a choice of how strict
+  the rings count (easy, medium, hard) in games that use whole numbers.
+
 ## 1.1.0 – 2026-12-04
 
 - Everything in English: interface, game names, guides and code comments.

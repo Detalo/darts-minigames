@@ -80,7 +80,7 @@ the board itself.
 
 1. The Board Manager is running and you know its address on your home network
    (e.g. `192.168.0.10`). If no port is given, Darts Minigames uses `3180`.
-2. In the Board window choose **Direct**, enter the address, **Connect**.
+2. In the Board window choose **Direct – board on the same Wi-Fi**, enter the address, **Connect**.
 3. Chrome asks once whether the page may access devices on the local network –
    allow it. It remembers the answer.
 
@@ -119,6 +119,10 @@ inside out** to Darts Minigames. No port is opened, no port forwarding is needed
 no certificate, and it works in every browser – even from a phone that isn't on
 the same network.
 
+The Board window has two entries for this: **Bookmark – no download** for the
+bookmark and **Agent – download** for the scripts. Both report under a code;
+they only differ in what runs at your place.
+
 The agent comes in five variants. They do the same thing and are
 interchangeable; the only difference is what your computer already brings along.
 
@@ -146,7 +150,7 @@ does the work instead of a script.
 **Common to all the others:** the address of this website is already in the
 script – it is filled in when you download it. All you enter is the address of
 your board. On start the agent shows a code; enter it in the Board window under
-**Agent**. The agent's window must stay open while you play (or see
+**Agent – download**. The agent's window must stay open while you play (or see
 [option 3](#option-3--agent-running-permanently)).
 
 ---
@@ -164,8 +168,8 @@ as the board. So neither the mixed-content block nor a permission prompt applies
 the two obstacles that make it necessary to start anything else in the first
 place.
 
-1. In the Board window choose **Agent**, then the **Bookmark** tile. A code is
-   generated and is already in the field.
+1. In the Board window choose **Bookmark – no download**. A code is generated
+   and is already in the field.
 2. **Drag** the blue button **into the bookmarks bar** (don't click it). If the
    bar isn't visible: `Ctrl`+`Shift`+`B`, on a Mac `Cmd`+`Shift`+`B`.
 3. Click **Connect** here.
@@ -223,7 +227,7 @@ script uses `wget`.
    On the first double-click the Gatekeeper warning appears. Right-click the
    file → **Open**, confirm once.
 
-3. Enter the code shown in the Board window under **Agent**.
+3. Enter the code shown in the Board window under **Agent – download**.
 
 **Why this works without `jq`:** the board's state isn't parsed at all, it is
 passed through unchanged – the board's response goes as a whole into the `state`
@@ -245,7 +249,7 @@ fixed in shape that `sed` is enough.
    | [agent.ps1](https://darts.example.org/download/agent.ps1) | required | The agent itself. Asks your board for its state four times a second and reports it to Darts Minigames; it passes start, stop and reset from the browser on to the board. Shows the code on start. |
    | [start-agent.cmd](https://darts.example.org/download/start-agent.cmd) | recommended | Starts `agent.ps1` with a double-click. Without this file you have to type the command yourself (see below). |
 
-   You'll also find them in the Board window: choose **Agent**, and the files
+   You'll also find them in the Board window: choose **Agent – download**, and the files
    are listed below with the same description.
 
 2. **Double-click `start-agent.cmd`.** It only asks for your board – the script
@@ -258,7 +262,7 @@ fixed in shape that `sed` is enough.
 3. The window shows a code, e.g. `K7M2QX5B`. It stays the same – it is kept in
    `.darts-minigames-code` next to the script.
 
-4. In the Board window choose **Agent**, enter the code, **Connect**. Done. The
+4. In the Board window choose **Agent – download**, enter the code, **Connect**. Done. The
    black window must stay open while you play.
 
 #### Why `start-agent.cmd` and not `agent.ps1` directly?
@@ -375,7 +379,7 @@ py -3 --version          # Windows
    On first start the Gatekeeper warning appears. Right-click the file →
    **Open**, confirm once.
 
-3. The agent shows a code. Enter it in the Board window under **Agent**,
+3. The agent shows a code. Enter it in the Board window under **Agent – download**,
    **Connect**.
 
 #### Nothing gets installed
@@ -502,7 +506,7 @@ board.yourdomain.com {
 }
 ```
 
-4. In the Board window choose **Direct** and enter `https://board.yourdomain.com`
+4. In the Board window choose **Direct – board on the same Wi-Fi** and enter `https://board.yourdomain.com`
    (with `https://` in front, otherwise `http` is assumed).
 
 **Note:** the certificate expires after 90 days. Caddy renews it by itself as

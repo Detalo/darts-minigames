@@ -1,7 +1,8 @@
 # Running the server as a Linux service
 
 `darts-minigames.service` starts `server.py` as a systemd service under its own
-unprivileged user, tightly hardened (read-only, may only open one port).
+unprivileged user, tightly hardened (read-only except for its history folder,
+may only open one port).
 
     sudo useradd --system --no-create-home darts-minigames
     sudo mkdir -p /opt/darts-minigames && sudo cp -a . /opt/darts-minigames/
@@ -20,5 +21,23 @@ it (nginx example in `../docs/CONNECTING.md`, section "For the operator").
 
 Build the Windows package for the agent once on the server with
 `../tools/build-windows-package.sh https://your-address`; it lands in `agent/`.
+
+## Game history
+
+The browser encrypts each player's history and the server stores it as one
+file per device: `/var/lib/darts-minigames/history/<id>.bin` (systemd's
+`StateDirectory`). The server cannot read it. Nothing expires on its own.
+
+- Back up: copy the folder, e.g.
+  `sudo tar -czf darts-history.tgz -C /var/lib/darts-minigames history`.
+  Restore it the same way, owned by `darts-minigames`.
+- Delete everything: `sudo systemctl stop darts-minigames`,
+  `sudo rm -rf /var/lib/darts-minigames/history`, start it again. Players
+  whose browser still holds the history upload it again on their next game.
+
+With Docker the folder is `/data/history` in the named volume `history`
+(`docker compose down -v` deletes it; back up with
+`docker run --rm -v <project>_history:/data -v "$PWD":/backup alpine tar -czf /backup/darts-history.tgz -C /data history`).
+Without either, the server uses `data/history` next to `server.py`.
 
 With Docker instead of systemd: `docker compose up -d` in the main folder (see `../compose.yaml`).

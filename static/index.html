@@ -35,7 +35,8 @@
 
   <nav class="tools">
     <button id="homeBtn" class="ghost">Overview</button>
-    <button id="lobbyBtn" class="ghost" title="Lobby: names and online play">Lobby</button>
+    <button id="lobbyBtn" class="ghost" title="Lobby: players, names and online play">Lobby</button>
+    <button id="statsBtn" class="ghost" title="Games played and who did how well">Statistics</button>
     <button id="soundBtn" class="ghost icon" title="Sound">♫</button>
     <button id="settingsBtn" class="ghost icon" title="Settings">⚙</button>
   </nav>
@@ -44,9 +45,14 @@
 <!-- main.js builds the menu cards and game views from the modules in games/. -->
 <main id="views">
   <section id="menu" class="view">
+    <!-- How many are playing right now; the button leads to the lobby, where you change it. -->
+    <p class="menuCount"><span id="menuCount"></span> <button type="button" class="ghost" id="menuCountBtn">change</button></p>
+    <p id="menuHint" class="hint warn hidden"></p>
     <!-- main.js builds the groups and cards from games/index.js. -->
     <div id="cards"></div>
   </section>
+  <!-- History and statistics: core/statsview.js -->
+  <section id="stats" class="view hidden"></section>
 </main>
 
 <!-- Settings: fields and behaviour live in core/settings.js. -->
@@ -126,34 +132,45 @@
          else depends on this, so it should be visible. -->
     <div class="pick" id="modePick">
       <button type="button" class="pickOpt" data-kind="local">
-        <b>Two players, one board</b>
-        <span>You stand side by side and take turns.</span>
+        <b>Together at one board</b>
+        <span>You stand side by side and take turns – up to four players.</span>
       </button>
       <button type="button" class="pickOpt" data-kind="online">
-        <b>Online against each other</b>
-        <span>Each of you throws at your own board at home.</span>
+        <b>Online together</b>
+        <span>Each browser throws at its own board – several players can share one board, too.</span>
       </button>
     </div>
 
-    <!-- Step 2a: local – just the two names. -->
-    <div id="localBox">
+    <!-- Step 2a: at one board – how many are playing? -->
+    <div id="countBox" class="countBox">
+      <span class="lbl">Players</span>
+      <button type="button" class="ghost" data-count="1">1</button>
+      <button type="button" class="ghost" data-count="2">2</button>
+      <button type="button" class="ghost" data-count="3">3</button>
+      <button type="button" class="ghost" data-count="4">4</button>
+    </div>
+
+    <!-- The names of the people at this browser: at one board everyone, online
+         the seats the host has given to this browser. -->
+    <p id="namesHint" class="hint hidden"></p>
+    <div id="namesBox">
       <label class="nameRow" id="row0"><span class="who p0"></span>
         <input id="name0" maxlength="14" placeholder="Player A"></label>
       <label class="nameRow" id="row1"><span class="who p1"></span>
         <input id="name1" maxlength="14" placeholder="Player B"></label>
+      <label class="nameRow" id="row2"><span class="who p2"></span>
+        <input id="name2" maxlength="14" placeholder="Player C"></label>
+      <label class="nameRow" id="row3"><span class="who p3"></span>
+        <input id="name3" maxlength="14" placeholder="Player D"></label>
     </div>
 
-    <!-- Step 2b: online. Online only your own name counts – the other player's
-         name comes from their side. Below it is either how to get together
-         (waysBox) or where things stand right now (liveBox). -->
+    <!-- Step 2b: online. Below it is either how to get together (waysBox)
+         or where things stand right now (liveBox), including the seats. -->
     <div id="onlineBox" class="hidden">
-      <label class="nameRow" id="rowMe"><span id="whoMe" class="who p0"></span>
-        <input id="nameMe" maxlength="14" placeholder="Your name"></label>
-
       <div id="waysBox" class="ways">
         <div class="way">
           <h3>You invite</h3>
-          <p class="hint">You are Player A and choose the games.</p>
+          <p class="hint">You are the host: you choose the games and hand out the seats.</p>
           <button id="lobbyOpen">Open lobby</button>
         </div>
         <div class="way">
@@ -168,7 +185,7 @@
       </div>
       <p id="joinState" class="hint warn hidden"></p>
 
-      <!-- Connected: the code large, the status in one sentence. -->
+      <!-- Connected: the code large, the status in one sentence, then the seats. -->
       <div id="liveBox" class="hidden">
         <div class="codeCard">
           <span class="lbl">Your code</span>
@@ -180,11 +197,13 @@
         </div>
         <p class="lobbyStatus"><span id="lobbyDot" class="dot off"></span>
           <span id="lobbyState"></span></p>
+        <div id="seatBox" class="seatBox"></div>
       </div>
     </div>
 
     <div class="row modalRow">
       <button id="namesSave">Done</button>
+      <span class="spacer"></span>
       <button id="lobbyLeave" class="ghost hidden">Leave lobby</button>
     </div>
   </div>

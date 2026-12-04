@@ -50,7 +50,7 @@ export const onLink = (fn) => linkSubs.push(fn);
 export const MODES = [
   {
     id: "manual",
-    title: "By hand",
+    title: "By hand – no board",
     label: "",
     placeholder: "",
     hint: "Play without Autodarts at all: you place every dart yourself by "
@@ -61,7 +61,7 @@ export const MODES = [
   },
   {
     id: "direct",
-    title: "Direct",
+    title: "Direct – board on the same Wi-Fi",
     label: "Board address",
     placeholder: "192.168.0.10:3180",
     maxTarget: 64,
@@ -75,7 +75,7 @@ export const MODES = [
   },
   {
     id: "webtool",
-    title: "Bookmark",
+    title: "Bookmark – no download",
     label: "Agent ID",
     placeholder: "ABC12345",
     maxTarget: 16,
@@ -111,7 +111,7 @@ export const MODES = [
   },
   {
     id: "agent",
-    title: "Agent",
+    title: "Agent – download",
     label: "Agent ID",
     placeholder: "ABC12345",
     // The server accepts 6 to 16 characters (CODE_RE), the agents generate 8.

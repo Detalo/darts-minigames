@@ -1,6 +1,6 @@
-/* Finish Duel – checkout practice for two.
+/* Finish Duel – checkout practice, solo or with up to four.
 
-   Each round both players get the SAME score to check out and one visit
+   Each round all players get the SAME score to check out and one visit
    each to do it (exactly to zero, last dart a double, Bullseye counts as a
    double). Points are measured against the par of the number – that is,
    how few darts it needs at all. Whoever misses sees, at the end of the
@@ -9,15 +9,15 @@
    Why as practice: the finish decides real games but hardly gets practised
    in a normal 501 (you get there once or twice per leg). Here every visit
    is a checkout attempt – with setup darts at the trebles and doubles under
-   pressure. Because both get the same number the comparison is fair, and the
-   practice card next to the board shows afterwards exactly which numbers
+   pressure. Because everyone gets the same number the comparison is fair, and
+   the practice card next to the board shows afterwards exactly which numbers
    you have nailed and which you have not.
 
    Pattern A: nothing is written to this.g during a visit; everything goes
    through the pure function attempt(darts, rest). The new target is only
    drawn between rounds (onStart/onRound), never during a visit – so the
    preview stays free of randomness. */
-import { defineGame, OTHER } from "../core/game.js";
+import { defineGame } from "../core/game.js";
 import { ORDER, R, bedWedge, nameOf, pt, scoreOf, segOf } from "../core/board.js";
 import { esc, svg } from "../core/dom.js";
 import { play } from "../core/sound.js";
@@ -111,15 +111,16 @@ export default defineGame({
   title: "Finish Duel",
   icon: "checkered",
   group: "classic",
-  blurb: "Checkout practice: both get the same score and one visit to check it out – the closer to par, the more points.",
+  players: [1, 4],
+  blurb: "Checkout practice: everyone gets the same score.",
   rules: [
-    "Each round a score is drawn – both players get the same one.",
+    "Each round a score is drawn – all players get the same one.",
     "Each player has one visit (three darts) to check it out: exactly to zero, and the last dart must be a double (Bullseye counts as a double).",
     "Bust (below zero, exactly 1 or zero without a double): the attempt is over and the remaining darts are lost.",
     "Each number has a par: the fewest darts it needs (40 = one dart, 76 = two, 141 = three).",
     "Points: checked out on par 3, one dart over 2, two over 1 – not checked out 0.",
     "Once you are done, take your darts out; darts not thrown cost nothing.",
-    "The first throw alternates every round, so nobody always gets to go second and watch how it is done.",
+    "The first throw moves on to the next player every round, so nobody always goes last and watches how it is done.",
     "At the end of each round the message shows the route from the checkout table – that is part of the practice.",
     "If you like, the suggested route is shown on the board during the visit (switch it off and it becomes a test).",
     "After the last round, most points wins. The practice card lists every number with its result.",
@@ -132,18 +133,18 @@ export default defineGame({
   ],
   stats: [
     { key: "rest", kind: "big", init: "–", color: true },
-    { key: "pts", kind: "small", init: "0 points" },
-    { key: "rate", kind: "small", init: "–" },
+    { key: "pts", kind: "small" },
+    { key: "rate", kind: "small" },
   ],
   side: { title: "Practice card", kind: "table" },
 
   newState() {
-    return { target: null, round: 1, pts: [0, 0], hits: [0, 0], tries: [0, 0],
-             used: [0, 0], rest: [null, null], card: [], said: "" };
+    return { target: null, round: 1, pts: this.arr(0), hits: this.arr(0), tries: this.arr(0),
+             used: this.arr(0), rest: this.arr(null), card: [], said: "" };
   },
 
   onStart() { this.newRound(); },
-  startNote() { return `${this.g.rounds} Finishes · ${(RANGES[this.g.range] || RANGES.standard).label}`; },
+  startNote() { return `first finish: ${this.g.target}`; },
 
   /* ---------- Prepare the round ----------
      The random number is drawn right here – between visits, never during one
@@ -151,11 +152,9 @@ export default defineGame({
   newRound() {
     const g = this.g;
     g.target = this.pickTarget(g.target);
-    g.rest = [g.target, g.target];
-    g.card.push({ target: g.target, res: [null, null] });
-    g.thrower = g.starter;
-    g.firstDone = false;
-    g.turns = [[], []];
+    g.rest = this.arr(g.target);
+    g.card.push({ target: g.target, res: this.arr(null) });
+    this.startRound(g.starter);
     g.said = "";
     this.clearTurn();
   },
@@ -232,7 +231,7 @@ export default defineGame({
       this.flash("Checkout!", `${this.name(g.thrower)} in ${e.used} ${e.used === 1 ? "dart" : "darts"} – ${e.points} points`);
       play("win");
     } else {
-      this.flash("BUST", `${this.name(g.thrower)} stays on ${e.rest}`);
+      this.flash("Bust", `${this.name(g.thrower)} stays on ${e.rest} – the attempt is over`);
       play("miss");
     }
   },
@@ -249,7 +248,6 @@ export default defineGame({
     g.said = "";
     return {
       main: `${this.name(p)}: ${this.resultText(g.card[g.round - 1].res[p])}`,
-      sub: `Finish ${g.target} · ${this.name(OTHER(p))} to throw`,
       cue: e.out ? "win" : "miss",
     };
   },
@@ -258,7 +256,7 @@ export default defineGame({
     if (!res) return "–";
     if (res.out) return `checked out in ${res.used} ${res.used === 1 ? "dart" : "darts"} (+${res.pts})`;
     if (res.bust) return `bust, stays on ${res.rest}`;
-    return `${res.rest} left`;
+    return `not checked out, ${res.rest} left`;
   },
 
   /* ---------- Round ---------- */
@@ -266,19 +264,23 @@ export default defineGame({
     const g = this.g;
     const row = g.card[g.round - 1];
     const way = route(row.target, UI.dartsPerTurn);
-    const both = [0, 1].map((p) => `${this.name(p)}: ${this.resultText(row.res[p])}`).join(" · ");
+    const both = this.seats().map((p) => `${this.name(p)}: ${this.resultText(row.res[p])}`).join(" · ");
     const got = row.res.some((r) => r && r.out);
 
     if (g.round >= g.rounds) {
       const w = this.leader(g.pts);
-      return this.finish(w === null ? "Draw" : this.name(w) + " wins the practice",
-        `Points ${g.pts[0]} : ${g.pts[1]} · ${this.rateText(0)} · ${this.rateText(1)}`);
+      return this.finish(this.n() === 1 ? `Practice over: ${g.pts[0]} points`
+        : w === null ? "Draw" : this.name(w) + " wins the practice",
+        `Points ${this.stand(g.pts)} · ` + this.seats().map((p) => this.rateText(p)).join(" · "));
     }
     g.round++;
-    g.starter = OTHER(g.starter);
+    g.starter = this.after(g.starter);          // the first throw moves round in order
     this.newRound();
-    this.next(way ? "Route: " + way.join(" ") : "Round " + (g.round - 1),
-      `${row.target} – ${both} · Points ${g.pts[0]} : ${g.pts[1]} · now ${g.target}`,
+    // At the top the new number, below it who throws first and – as a learning
+    // aid – how the old number would have gone by the checkout table.
+    this.next(`Next finish: ${g.target}`,
+      (this.n() > 1 ? `${this.name(g.starter)} to throw first · ` : "") +
+      (way ? `${row.target} went like this: ${way.join(" ")}` : both),
       got ? "win" : "turn");
   },
 
@@ -303,19 +305,18 @@ export default defineGame({
       return `${this.winnerText(g.pts)} · ${this.versus(g.pts)} points`;
     }
     const e = this.live();
-    const head = `${this.name(g.thrower)} to throw (${this.pending.length} / ${UI.dartsPerTurn} darts)`;
-    if (e.out) return `${head} · checked out in ${e.used} · ${e.points} points`;
-    if (e.bust) return `${head} · bust · back to ${e.rest}`;
+    if (e.out) return `checked out in ${e.used} · ${e.points} points`;
+    if (e.bust) return `bust · back to ${e.rest}`;
     const left = this.left();
-    const tail = !g.hint ? ""
-      : this.canFinish(e.rest, left) ? ` · route: ${this.way(e.rest, left).join(" ")}`
-      : ` · no finish left – set up with ${this.way(e.rest, left)[0]}`;
-    return `${head} · ${e.rest} left${tail}`;
+    // The remaining score is shown large on the player card; here only the route.
+    return !g.hint ? ""
+      : this.canFinish(e.rest, left) ? `Route: ${this.way(e.rest, left).join(" ")}`
+      : `no finish left – set up with ${this.way(e.rest, left)[0]}`;
   },
 
   stat(p) {
     const g = this.g;
-    if (this.isBull() || !g.target) return { rest: "–", pts: `${g.pts[p]} points`, rate: "–" };
+    if (this.isBull() || !g.target) return { rest: "–", pts: "", rate: "" };
     // At the end the points count, not what was left in the last round.
     if (g.phase === "done") return { rest: g.pts[p], restColor: "", pts: "points", rate: this.rate(p) };
     const e = this.live();
@@ -326,13 +327,13 @@ export default defineGame({
       rest: rest === 0 ? "out" : rest,
       restColor: rest === 0 ? UI.good : (res && res.bust) ? UI.bad : "",
       pts: `${g.pts[p]} points`,
-      rate: this.rate(p),
+      rate: g.tries[p] ? this.rate(p) : "",
     };
   },
 
-  /* Practice card: every number with both players' results. That is what you
+  /* Practice card: every number with every player's result. That is what you
      play this for – afterwards you see which finishes you have nailed. */
-  shortName(p) { return this.name(p).trim().slice(0, 10); },
+  shortName(p) { return this.name(p).trim().slice(0, this.n() > 2 ? 6 : 10); },
 
   cell(res) {
     if (!res) return `<td>·</td>`;
@@ -344,12 +345,13 @@ export default defineGame({
   sideHtml() {
     const g = this.g;
     const head = `<tr><th>Finish</th>` +
-      [0, 1].map((p) => `<th style="color:${this.col(p)}">${esc(this.shortName(p))}</th>`).join("") +
+      this.seats().map((p) => `<th style="color:${this.col(p)}">${esc(this.shortName(p))}</th>`).join("") +
       `</tr>`;
     const rows = g.card.map((row, i) =>
-      `<tr><td>${i + 1}. ${row.target}</td>${this.cell(row.res[0])}${this.cell(row.res[1])}</tr>`).join("");
+      `<tr><td>${i + 1}. ${row.target}</td>` +
+      this.seats().map((p) => this.cell(row.res[p])).join("") + `</tr>`).join("");
     const sum = `<tr><td class="sum">Points</td>` +
-      [0, 1].map((p) => `<td class="sum">${g.pts[p]}</td>`).join("") + `</tr>`;
+      this.seats().map((p) => `<td class="sum">${g.pts[p]}</td>`).join("") + `</tr>`;
     return head + rows + sum;
   },
 
@@ -384,6 +386,7 @@ export default defineGame({
       : (R.tOut + R.dIn) / 2;
     const [x, y] = pt(r, n === 25 ? 0 : ORDER.indexOf(n) * 18);
     const g = svg("g", { transform: `translate(${x} ${y})` });
+    g.dataset.tag = `translate(${x} ${y})`;     // same size when zooming (board.js)
     g.appendChild(svg("circle", { r: 0.072, fill: "#12141a", opacity: 0.85 }));
     const t = svg("text", { "font-size": 0.054, fill: "#ffffff", "font-weight": "700",
       "text-anchor": "middle", "dominant-baseline": "central" });

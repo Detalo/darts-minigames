@@ -3,8 +3,8 @@
    (every dart that lands = one step for all of them) – so there is time to
    look at the board before throwing. A hit on a number fights the front enemy
    in that lane: Single = 1 hit point, Double = 2, Triple = 3. Bull triggers a
-   sweep. Both players defend together and take turns as usual (three darts,
-   then clear the board).
+   sweep. All players defend together and take turns in order (three darts,
+   then clear the board) – it works solo too.
 
    Important: the wave simulation does NOT write into the game state (g) dart by
    dart; it is recalculated on every render from g + the current pending list
@@ -12,7 +12,7 @@
    That is the only way manually placed or drag-corrected darts take effect at
    all – the base (core/game.js) only allows corrections via the pending list,
    never via a per-dart hook. */
-import { defineGame, OTHER } from "../core/game.js";
+import { defineGame } from "../core/game.js";
 import { ORDER, R, nameOf, pt, segOf } from "../core/board.js";
 import { esc, svg } from "../core/dom.js";
 import { play } from "../core/sound.js";
@@ -52,8 +52,9 @@ export default defineGame({
   id: "tower",
   title: "Tower Defence",
   icon: "castle",
-  group: "mini",
-  blurb: "The Bull is your castle: enemies march in along the numbers – every dart moves them one step closer.",
+  group: "arcade",
+  players: [1, 4],
+  blurb: "Defend the castle in the Bull together against waves of enemies.",
   rules: [
     "The Bull is your shared castle. Enemies appear on a random number and march towards the Bull.",
     "Every dart that hits the board moves ALL enemies one step closer – even if it lands in an empty bed.",
@@ -61,7 +62,7 @@ export default defineGame({
     "Bull triggers a sweep: 1 hit point on every lane at once, Bullseye even 2.",
     "An enemy reaching the castle costs lives – how many depends on the enemy type.",
     "Think tactically: a Triple kills more in one go, but every dart also moves the other lanes closer.",
-    "Both players defend the same castle and take turns as usual: three darts, then clear the board.",
+    "All players defend the same castle and take turns in order: three darts, then clear the board. It works solo too.",
   ],
   setup: [
     { key: "lives", type: "select", label: "Castle lives", options: [10, 15, 20, 30], def: GAME.tower.lives },
@@ -73,7 +74,7 @@ export default defineGame({
   ],
   stats: [
     { key: "kills", kind: "big", init: 0 },
-    { key: "dmg", kind: "small", init: "0 hit points" },
+    { key: "dmg", kind: "small" },
   ],
   side: { title: "Events", kind: "list" },
 
@@ -81,7 +82,7 @@ export default defineGame({
     return {
       lives: cfg.lives, winWave: cfg.winWave, difficulty: cfg.difficulty,
       wave: 0, gold: 0, enemies: [], queue: [], spawnGap: 0,
-      kills: [0, 0], dmg: [0, 0], log: [],
+      kills: this.arr(0), dmg: this.arr(0), log: [],
     };
   },
 
@@ -89,7 +90,7 @@ export default defineGame({
     this.g.maxDist = DIFFICULTY[this.g.difficulty] || DIFFICULTY.medium;
     this.nextWave(this.g, 1);
   },
-  startNote() { return `Castle: ${this.g.lives} ❤ · wave 1 of ${this.g.winWave}`; },
+  startNote() { return `Castle ${this.g.lives} ❤ · ${this.g.winWave} waves`; },
 
   /* ---------- Wave/spawn helpers: they work on a state passed in (st), so the
      same logic serves both the live preview (simulate) and the final commit
@@ -185,9 +186,9 @@ export default defineGame({
     this.advanceAll(st);
     this.spawnCheck(st);
 
-    if (st.lives <= 0) { st.done = { title: "Castle fallen", sub: `Wave ${st.wave} · ${st.gold} gold collected.` }; return; }
+    if (st.lives <= 0) { st.done = { title: "Castle fallen", sub: `In wave ${st.wave} of ${st.winWave} · ${st.gold} gold collected` }; return; }
     if (st.queue.length === 0 && st.enemies.length === 0) {
-      if (st.wave >= st.winWave) { st.done = { title: "Castle saved!", sub: `All ${st.winWave} waves survived · ${st.gold} gold collected.` }; return; }
+      if (st.wave >= st.winWave) { st.done = { title: "Castle saved!", sub: `All ${st.winWave} waves survived · ${st.gold} gold collected` }; return; }
       this.nextWave(st, st.wave + 1);
       st.log.unshift({ text: `Wave ${st.wave} begins` });
     }
@@ -235,8 +236,13 @@ export default defineGame({
     this._turnSeq = (this._turnSeq || 0) + 1;
     if (g.lives < before) play("hurt");
     if (st.done) return this.finish(st.done.title, st.done.sub);
-    g.thrower = OTHER(g.thrower);
-    this.next(this.name(g.thrower) + " to throw", `Wave ${g.wave} · castle ${g.lives} ❤ · gold ${g.gold}`);
+    // Below it what the visit achieved, then the state of the castle.
+    const p = g.thrower, got = st.deaths.length;
+    g.thrower = this.after(p);
+    this.next(this.name(g.thrower) + " to throw",
+      (this.n() > 1 ? `${this.name(p)}: ` : "") + (got ? `${got} defeated` : "nobody defeated") +
+      (g.lives < before ? ` · castle loses ${before - g.lives} ❤` : "") +
+      ` · Wave ${g.wave} of ${g.winWave} · castle ${g.lives} ❤`, g.lives < before ? "hurt" : "turn");
   },
 
   /* ---------- Display ---------- */
@@ -245,12 +251,12 @@ export default defineGame({
     const g = this.g;
     if (g.phase === "done") return `${g.lives <= 0 ? "Castle fallen" : "Castle saved"} · ${g.gold} gold`;
     const st = this.live();
-    return `${this.name(g.thrower)} to throw (${this.pending.length} / ${UI.dartsPerTurn} darts) · castle ${st.lives} ❤ · gold ${st.gold}`;
+    return `Castle ${st.lives} ❤ · gold ${st.gold}`;
   },
 
   stat(p) {
     const st = this.live();
-    return { kills: st.kills[p], dmg: st.dmg[p] + " hit points" };
+    return { kills: st.kills[p], dmg: st.dmg[p] ? st.dmg[p] + " hit points" : "" };
   },
 
   sideHtml() {

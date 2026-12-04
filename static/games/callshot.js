@@ -4,14 +4,14 @@
    again: every confirmation scores the bed's value, and from the second one on
    you get one confirmation free. Without a confirmation the visit is worth
    nothing – so a high call is a real bet. Whoever scores burns their bed: it is
-   locked for both players and the board gets tighter.
+   locked for all players and the board gets tighter.
 
    Pure pattern A: nothing is written to this.g during a visit.
    evalTurn(darts) is a pure function (no randomness, no side effects) of
    this.g.burnt + the darts passed in; the display, dart boxes, player cards and
    paint() all read through it. Nothing is committed until onTurn – so manually
    placed and drag-corrected darts are handled correctly on their own. */
-import { defineGame, OTHER } from "../core/game.js";
+import { defineGame } from "../core/game.js";
 import { ORDER, R, bedWedge, nameOf, pt, segOf } from "../core/board.js";
 import { esc, svg } from "../core/dom.js";
 import { play } from "../core/sound.js";
@@ -41,17 +41,18 @@ export default defineGame({
   title: "Call Shot",
   icon: "call",
   group: "mini",
-  blurb: "Your first dart is the bet: the next ones have to confirm exactly that bed. Beds you score with burn.",
+  players: [1, 4],
+  blurb: "Your first dart calls a bed, the next ones have to hit it.",
   rules: [
     "The first dart of a visit that lands on a free bed is the call – the exact bed counts: number and ring (Single, Double, Triple, Bull, Bullseye).",
     "The remaining darts of the visit must hit exactly that bed. Every confirmation scores the bed's value (Single 20 = 20, Triple 20 = 60, Bull = 25, Bullseye = 50).",
     "From two confirmations on you get one confirmation free: Triple 20 confirmed twice is 3 x 60 = 180 points.",
     "No confirmation = 0 points. The call on its own never counts – a high call risks an empty visit.",
-    "Scoring with a bed burns it: it is locked for both players and cannot be called again (can be switched off).",
+    "Scoring with a bed burns it: it is locked for all players and cannot be called again (can be switched off).",
     "A dart on a locked bed neither calls nor confirms anything – the next dart on a free bed makes the call instead.",
     "A dart off the board has no effect but still uses up the dart.",
-    "A round is one visit per player; the first throw alternates every round.",
-    "Whoever has reached the target score at the end of a round wins; if both are level at the target, it goes to extra time.",
+    "A round is one visit per player. Whoever wins the bull-off throws first in every round.",
+    "If anyone has reached the target score at the end of a round, the player with the most points wins; if the best are level, it goes to extra time.",
   ],
   setup: [
     { key: "target", type: "select", label: "Target score", options: [150, 250, 400, 600], def: GAME.callshot.target },
@@ -59,12 +60,12 @@ export default defineGame({
   ],
   stats: [
     { key: "score", kind: "big", init: 0 },
-    { key: "info", kind: "small", init: "–" },
+    { key: "info", kind: "small" },
     { key: "mine", kind: "nums" },
   ],
   side: { title: "Calls", kind: "list" },
 
-  newState() { return { score: [0, 0], burnt: [], mine: [[], []], round: 1, log: [] }; },
+  newState() { return { score: this.arr(0), burnt: [], mine: this.arr(() => []), round: 1, log: [] }; },
 
   startNote() { return `Target: ${this.g.target} points`; },
 
@@ -124,42 +125,38 @@ export default defineGame({
     g.log.unshift({ p: g.thrower, round: g.round, call: e.call,
       confirms: e.confirms, points: e.points, score: g.score.slice() });
 
-    const standing = `${g.score[0]} : ${g.score[1]}`;
+    // The score is on the player cards – here only what the visit achieved.
     const who = this.name(g.thrower);
-    if (!e.call) return { main: `${who}: no call`, sub: `0 points · ${standing}`, cue: "miss" };
+    if (!e.call) return { main: `${who}: no call, 0 points`, cue: "miss" };
     if (!e.points) {
-      return { main: `${who}: 0 points`,
-        sub: `${textOf(e.call)} called, not confirmed · ${standing}`, cue: "miss" };
+      return { main: `${who}: 0 points`, sub: `${textOf(e.call)} called, not confirmed`, cue: "miss" };
     }
     return {
       main: `${who}: +${e.points}`,
-      sub: `${textOf(e.call)} confirmed ${e.confirms}x` +
-        (e.confirms >= 2 ? " · full call!" : "") +
-        (g.lock ? ` · ${shortOf(e.call)} burnt` : "") + ` · ${standing}`,
+      sub: `${textOf(e.call)} confirmed ${e.confirms}×` +
+        (g.lock ? ` – ${shortOf(e.call)} is now burnt` : ""),
       cue: e.confirms >= 2 ? "win" : "heal",
     };
   },
 
   /* ---------- Round ----------
-     The target score is only checked once both have thrown – so nobody gets
-     one visit more than the other. */
+     The target score is only checked once everyone has thrown – so nobody gets
+     one visit more than the others. */
   onRound(turns, msg) {
     const g = this.g;
     const done = g.score.some((s) => s >= g.target);
     const w = this.leader(g.score);
     if (done && w !== null) {
-      return this.finish(this.name(w) + " wins",
-        `${this.versus(g.score)} · target ${g.target} · Round ${g.round}`);
+      return this.finish(this.n() === 1 ? "Target reached" : this.name(w) + " wins",
+        `${this.stand(g.score)} · target ${g.target} after ${g.round} ${g.round === 1 ? "round" : "rounds"}`);
     }
     g.round++;
-    g.starter = OTHER(g.starter);              // the first throw alternates every round
-    g.thrower = g.starter;
+    this.startRound(g.starter);    // fixed first throw: the bull-off winner starts every round
     if (done) {
       return this.next("Extra time",
-        `Level on ${g.score[0]} · ${this.name(g.starter)} throws first`, "win");
+        `Level on ${Math.max(...g.score)} points – ${this.name(g.starter)} throws first in round ${g.round}`, "win");
     }
-    this.next((msg && msg.main) || `${this.name(g.thrower)} to throw`,
-      ((msg && msg.sub) ? msg.sub + " · " : "") + `now round ${g.round}, ${this.name(g.starter)} throws first`,
+    this.next(`Round ${g.round} – ${this.name(g.starter)} to throw first`, this.msgText(msg),
       (msg && msg.cue) || "turn");
   },
 
@@ -174,13 +171,10 @@ export default defineGame({
     const g = this.g;
     if (g.phase === "done") return `${this.winnerText(g.score)} · ${this.versus(g.score)}`;
     const e = this.live();
-    const head = `${this.name(g.thrower)} to throw (${this.pending.length} / ${UI.dartsPerTurn} darts)`;
-    if (!this.pending.length) return `${head} · the first dart makes the call`;
-    if (!e.call) return `${head} · no call yet`;
-    const left = this.maxDarts() - this.pending.length;
-    return `${head} · ${textOf(e.call)} called` +
-      (e.confirms ? ` · confirmed ${e.confirms}x · +${e.points}` : "") +
-      (left ? ` · ${left} ${left === 1 ? "dart" : "darts"} left` : "");
+    if (!this.pending.length) return "The first dart makes the call";
+    if (!e.call) return "No call yet";
+    return `${textOf(e.call)} called` +
+      (e.confirms ? ` · confirmed ${e.confirms}x · +${e.points}` : "");
   },
 
   stat(p) {
@@ -191,7 +185,7 @@ export default defineGame({
     const own = g.mine[p].slice(-3);
     return {
       score,
-      info: bull ? "–" : rest > 0 ? `${rest} to go` : "target reached",
+      info: bull ? "" : rest > 0 ? `${rest} to go` : "target reached",
       mine: own.length ? own.map((k) => `<span class="num">${shortOf(k)}</span>`).join("")
         : `<span class="num empty">–</span>`,
     };
@@ -202,7 +196,7 @@ export default defineGame({
       `R${l.round}: ` + (l.call ? esc(textOf(l.call)) : "no call") +
       (l.confirms ? ` ${l.confirms}x` : "") + " → " +
       (l.points ? `<b style="color:${UI.good}">+${l.points}</b>` : `<b style="color:${UI.bad}">0</b>`) +
-      ` · ${l.score[0]} : ${l.score[1]}`)).join("");
+      ` · ${this.stand(l.score)}`)).join("");
   },
 
   box(t, i) {
@@ -215,11 +209,12 @@ export default defineGame({
     return { main: `<span style="color:${UI.good}">+${m.gain}</span>`, sub: nm + " · confirmed" };
   },
 
-  /* Burnt beds are covered in dark, the called bed lights up in the thrower's
-     colour – so the board itself shows what matters right now. */
+  /* Burnt beds are covered in dark blue (black got lost on the dark segments),
+     the called bed lights up in the thrower's colour – so the board itself
+     shows what matters right now. */
   paint(layer) {
     const g = this.g;
-    if (g.lock) g.burnt.forEach((key) => this.paintField(layer, key, "#05070c", 0.72));
+    if (g.lock) g.burnt.forEach((key) => this.paintField(layer, key, "#1e3a8a", 0.85));
     const e = this.live();
     if (!e.call) return;
     this.paintField(layer, e.call, this.col(g.thrower), 0.55, "#ffffff");
@@ -244,6 +239,7 @@ export default defineGame({
       : (R.tOut + R.dIn) / 2;
     const [x, y] = pt(r, n === 25 ? 0 : ORDER.indexOf(n) * 18);
     const g = svg("g", { transform: `translate(${x} ${y})` });
+    g.dataset.tag = `translate(${x} ${y})`;     // same size when zooming (board.js)
     g.appendChild(svg("circle", { r: 0.066, fill: "#12141a", opacity: 0.85 }));
     const t = svg("text", { "font-size": 0.054, fill: "#ffffff", "font-weight": "700",
       "text-anchor": "middle", "dominant-baseline": "central" });

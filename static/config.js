@@ -26,10 +26,16 @@ export const BOARD = {
 };
 
 /* ---------- Players ---------- */
+/* Up to four players. count is the default for a game at one board;
+   online, the host sets the number by handing out seats in the lobby.
+   Colours C and D are chosen to stand out from the board (red, green,
+   black, beige), from A and B and from the dark blue of the burnt
+   segments in "Call Shot". */
 export const PLAYERS = {
-  colors: ["#4ea1ff", "#f0b429"],
-  names: ["Player A", "Player B"],
+  colors: ["#4ea1ff", "#f0b429", "#e05ad8", "#34d1bf"],
+  names: ["Player A", "Player B", "Player C", "Player D"],
   count: 2,
+  max: 4,
 };
 
 /* ---------- Controls / display ---------- */
@@ -83,6 +89,23 @@ export const GAME = {
   tower:   { lives: 20, winWave: 15, difficulty: "medium" },
   callshot:  { target: 250, lock: true },
   finish:  { rounds: 10, range: "standard", hint: true },
+  blockparty: { cycleMs: 2500 },
+  zombies: { speed: "normal", horde: 20, lives: 10 },
+  kaiju:   { floors: 5, rounds: 8 },
+  bubbles: { limit: 30, rounds: 5 },
+  bomb:    { level: "easy", secs: 25, lives: 3, rounds: 5 },
+  quiz:    { secs: 25, rounds: 5 },
+  tugofwar:{ goal: 250, rounds: 7 },
+  campaign: { rounds: 8, level: "easy" },
+  billiards: { level: "easy" },
+  horserace: { goal: 15, level: "easy" },
+  testmatch:{ wickets: 10 },
+  vault:   { safe: "bank", rounds: 8 },
+  highscore:{ rounds: 10 },
+  clock:   { jump: false, bull: false, level: "easy" },
+  connect4: { level: "easy" },
+  shanghai:{ rounds: 7 },
+  tictactoe: { legs: 2, level: "medium" },
 };
 
 /* ---------- Saved deviations ----------

@@ -10,7 +10,7 @@
 export const THEMES = {
   classic: {
     label: "Classic (dark)",
-    players: ["#4ea1ff", "#f0b429"],
+    players: ["#4ea1ff", "#f0b429", "#e05ad8", "#34d1bf"],
     board: {
       bg: "#0f1117", singleDark: "#1d1d1d", singleLight: "#e9dbb8",
       ringDark: "#c8202a", ringLight: "#1e8f4e", label: "#8b93a7",
@@ -20,7 +20,7 @@ export const THEMES = {
   },
   neon: {
     label: "Neon",
-    players: ["#00e5ff", "#ff3d7f"],
+    players: ["#00e5ff", "#ff3d7f", "#b3ff3d", "#ffb13d"],
     board: {
       bg: "#06070d", singleDark: "#0d1020", singleLight: "#1b2540",
       ringDark: "#ff2d78", ringLight: "#00e5ff", label: "#7de7ff",
@@ -30,7 +30,7 @@ export const THEMES = {
   },
   sun: {
     label: "Sun",
-    players: ["#ffc857", "#ff5d9e"],
+    players: ["#ffc857", "#ff5d9e", "#7ad3ff", "#b18cff"],
     board: {
       bg: "#1a0f2b", singleDark: "#2a1840", singleLight: "#f7e3c5",
       ringDark: "#ff5d73", ringLight: "#ffa62b", label: "#ffd9a0",
@@ -40,7 +40,7 @@ export const THEMES = {
   },
   mint: {
     label: "Mint (light)",
-    players: ["#0ea472", "#f2820c"],
+    players: ["#0ea472", "#f2820c", "#3b6fe0", "#c2409a"],
     board: {
       bg: "#eef4f1", singleDark: "#23413a", singleLight: "#ffffff",
       ringDark: "#e2574c", ringLight: "#0ea472", label: "#4b6c61",

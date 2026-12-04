@@ -27,6 +27,89 @@ export const ICONS = {
     `<path d="M12 3c0 0-6.5 7.6-6.5 11.5a6.5 6.5 0 0 0 13 0C18.5 10.6 12 3 12 3z"/>
      <path d="M9 14.5a3 3 0 0 0 3 3" opacity=".6"/>` },
 
+  /* Grid with counters (Four in a Row). */
+  grid4: { tone: "warn", art:
+    `<rect x="3" y="4" width="18" height="16" rx="2"/>
+     <circle cx="8" cy="16" r="1.8" fill="currentColor"/><circle cx="12" cy="16" r="1.8" fill="currentColor"/>
+     <circle cx="16" cy="16" r="1.8"/><circle cx="12" cy="11" r="1.8"/><circle cx="16" cy="11" r="1.8" fill="currentColor"/>` },
+
+  /* Stacked blocks (Block Party). */
+  blocks: { tone: "acc", art:
+    `<path d="M4 20h16M4 20v-5h5v5M9 20v-5h5v5M14 20v-10h5v10M14 15h5M9 15v-5h5v5"/>` },
+
+  /* Zombie head with a seam and outstretched arms (Zombies). */
+  zombie: { tone: "err", art:
+    `<circle cx="12" cy="8" r="4.5"/><path d="M10 7.2h.01M14 7.2h.01M10.2 10.2h3.6"/>
+     <path d="M12 12.5v6M12 18.5l-3 3M12 18.5l3 3M12 14.5l-6.5-1M12 14.5l6.5-1"/>` },
+
+  /* Monster head with spikes on its back (Kaiju). */
+  kaiju: { tone: "err", art:
+    `<path d="M5 20v-6a7 7 0 0 1 14 0v6"/><path d="M8 9 7 4l3 3 2-4 2 4 3-3-1 5"/><path d="M9.5 14h.01M14.5 14h.01M9 17.5h6"/>` },
+
+  /* Three bubbles with a highlight (Bubbles). */
+  bubbles: { tone: "ok", art:
+    `<circle cx="9" cy="14" r="5.5"/><circle cx="17" cy="8" r="3.5"/><circle cx="17.5" cy="17.5" r="2.2"/><path d="M6.5 12.5a2.5 2.5 0 0 1 2-2"/>` },
+
+  /* Ladder with rungs (Ladders). */
+  ladder: { tone: "ok", art:
+    `<path d="M8 3v18M16 3v18M8 7h8M8 11h8M8 15h8M8 19h8"/>` },
+
+  /* Bomb with a fuse (Bomb). */
+  bomb: { tone: "err", art:
+    `<circle cx="10" cy="14" r="6.5"/><path d="M14.5 9.5 17 7M17 7l1.5-1.5M19 3.5l.5-1M21 6h1M20 4.5l1-.5"/>` },
+
+  /* Cue and ball (Snooker). */
+  cue: { tone: "ok", art:
+    `<path d="M3 21 15 9"/><circle cx="18" cy="6" r="3"/><path d="M3 21l2-2" stroke-width="3"/>` },
+
+  /* Speech bubble with a question mark (Quiz Pot). */
+  quiz: { tone: "acc", art:
+    `<path d="M4 5h16v11H9l-4 4v-4H4z"/><path d="M10 9a2 2 0 1 1 2.5 2c-.4.1-.5.4-.5.8v.4M12 14.2h.01"/>` },
+
+  /* Rope with a knot between two lines (Tug of War). */
+  rope: { tone: "warn", art:
+    `<path d="M3 5v14M21 5v14"/><path d="M3 12c3-2 5 2 9 0s6-2 9 0"/><circle cx="12" cy="12" r="2" fill="currentColor"/>` },
+
+  /* Two flags on a hill (Campaign). */
+  flagpair: { tone: "warn", art:
+    `<path d="M3 20c4-4 14-4 18 0"/><path d="M8 17V5l5 2.5L8 10M16 17V8l4 2-4 2"/>` },
+
+  /* The eight ball (Billiards). */
+  eightball: { tone: "ok", art:
+    `<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10.5" r="3.5"/><path d="M12 9.2a.9.9 0 1 1 0 1.8.9.9 0 1 1 0-1.8zM12 11a1.1 1.1 0 1 1 0 2.2A1.1 1.1 0 1 1 12 11z"/>` },
+
+  /* Horse head (Horse Race). */
+  horse: { tone: "ok", art:
+    `<path d="M7 21v-5c-2-1-3-3-2-5l4-6 2-2 1 2 4 1c2 1 3 3 3 5l-3 1-2-2-3 3v8"/><path d="M13 7h.01"/>` },
+
+  /* Cricket bat and ball (Test Match). */
+  bat: { tone: "acc", art:
+    `<path d="M4 20l2 0 9-9-2-2-9 9z"/><path d="M13 9l5-5 2 2-5 5"/><circle cx="18" cy="18" r="2.2"/>` },
+
+  /* Safe with a dial (Vault). */
+  safe: { tone: "warn", art:
+    `<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5V7M15.5 12H17M12 15.5V17M8.5 12H7M5 20v1.5M19 20v1.5"/>` },
+
+  /* Trophy (High Score). */
+  trophy: { tone: "acc", art:
+    `<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/>` },
+
+  /* Half-filled circle (Halve It). */
+  half: { tone: "err", art:
+    `<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none"/>` },
+
+  /* Clock with hands (Around the Clock). */
+  clock: { tone: "acc", art:
+    `<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>` },
+
+  /* Three hits stacked: S, D, T (Shanghai). */
+  shanghai: { tone: "acc", art:
+    `<path d="M12 3v18"/><circle cx="12" cy="6" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="18" r="3.2"/>` },
+
+  /* Grid with X and O (Tic-Tac-Toe). */
+  tictactoe: { tone: "acc", art:
+    `<path d="M9 3v18M15 3v18M3 9h18M3 15h18"/><path d="M4.5 4.5l3 3M7.5 4.5l-3 3"/><circle cx="18" cy="18" r="1.7"/>` },
+
   /* Flag in the hole (Darts Golf). */
   flag: { tone: "ok", art:
     `<path d="M8 20.5V4"/><path d="M8 4.5 17.5 7.6 8 10.8z" fill="currentColor" stroke="none"/>
@@ -80,7 +163,8 @@ export const ICONS = {
    "currentColor" in the filled parts follows it. */
 export function iconSvg(name) {
   const i = ICONS[name] || ICONS.dart;
-  return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--${i.tone})">` +
+  return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--${i.tone})
+">` +
     `<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" ` +
     `stroke-linejoin="round">${i.art}</g></svg>`;
 }

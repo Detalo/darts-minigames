@@ -4,7 +4,7 @@ export const PROMPT_TEMPLATE = `I want to add a new game mode to my darts platfo
 ## The game mode
 Name: <NAME>
 The idea in one sentence: <WHAT IT IS ABOUT>
-Players: 2 (Player A and Player B)
+Players: <from–to, at most 4 (Player A to D)>
 
 How it plays:
 - <how a round / visit works>
@@ -32,8 +32,6 @@ The frontend is ES modules:
                    game.js (base of all modes), layout.js (HTML generation),
                    area.js (kit for area games), players.js, icons.js
   games/           one module per game mode + index.js as the list
-                   (lockout.js, paint.js, conquest.js, callshot.js, golf.js,
-                   fight.js, finish.js, x01.js, boccia.js, tower.js)
 
 A NEW MODE IS EXACTLY ONE FILE in games/ plus one entry in games/index.js.
 No HTML, no CSS, no change to app/main.js – the menu tile, game view,
@@ -41,16 +39,18 @@ setup panel, player cards, dart boxes and rules are all built from the descripti
 
 Structure of the file (see games/golf.js or games/fight.js as a template):
 
-  import { defineGame, OTHER } from "../core/game.js";
+  import { defineGame } from "../core/game.js";
   export default defineGame({
     id, title, blurb, rules: [...],
+    players: [min, max],   // number of players, 1–4; shown on the menu tile
     setup: [{key, type:"select"|"check"|"number", label, options, def}],
     stats: [{key, kind:"big"|"small"|"nums"}],     // values on the player cards
     side: {title, kind:"list"|"table"},            // log/table beside the board (optional)
     newState(cfg)          your own starting values; cfg comes from config.js GAME[id]
     onStart(p)             bull-off decided (optional)
     onTurnEnd(darts)       full control over the visit
-      OR onTurn(darts) + onRound(turns, msg)   for "both throw, then scoring"
+      OR onTurn(darts) + onRound(turns, msg)   for "everyone throws, then scoring"
+    isOut(p)               is p out? (skipped in turn order, optional)
     onDart(t)              right after a detected dart (optional)
     phaseText(), turnText(), stat(p), box(t, i), paint(layer), sideHtml()
   });
@@ -62,8 +62,10 @@ access, not once on load into a constant).
 The base already handles: reading the setup panel, the bull-off, darts from the stream,
 detecting the end of a visit on takeout, placing/moving darts by hand with a click,
 zooming on the hit, sounds, overlays (this.flash / this.next / this.finish), player names,
-determining the winner (this.leader / this.winnerText / this.versus) and the "Undo"
-button (it saves the whole state before every scoring step and puts the darts
+determining the winner (this.leader / this.rank / this.winnerText / this.versus / this.stand),
+turn order (this.after(p) instead of "1 - p", this.startRound(p), this.arr(v) for values
+per player, this.seats()) and the
+"Undo" button (it saves the whole state before every scoring step and puts the darts
 back for correction – works without extra effort as long as the game state lives
 only in this.g and not secretly somewhere else).
 
