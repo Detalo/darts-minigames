@@ -165,7 +165,7 @@ code { font-family: var(--code); font-size: 0.92em; }
 .feat .say { font-size: clamp(1.5rem, 1rem + 1.6vw, 2.25rem); line-height: 1.15; letter-spacing: -0.015em; font-weight: 500; max-width: 26em; }
 .feat .then { display: block; max-height: 0; overflow: hidden; opacity: 0; font-size: var(--step-body); line-height: 1.45; font-weight: 400; letter-spacing: 0; max-width: 60ch; transition: max-height 320ms var(--ease-out), opacity 240ms ease, margin 320ms var(--ease-out); }
 .feat.on { background: var(--on); color: var(--on-ink); }
-.feat.on .then { max-height: 6em; opacity: 1; margin-top: 10px; }
+.feat.on .then { max-height: 14em; opacity: 1; margin-top: 10px; }
 .switch { position: relative; width: 2.3em; height: 1.3em; flex: none; border: 0; border-radius: 999px; background: var(--surface-2); cursor: pointer; font-size: clamp(1.5rem, 1rem + 1.6vw, 2.25rem); padding: 0; transition: background-color 200ms ease; }
 .switch::after { content: ""; position: absolute; top: 0.15em; left: 0.15em; width: 1em; height: 1em; border-radius: 50%; background: var(--ink); transition: transform 240ms var(--ease-out); }
 .switch[aria-checked="true"] { background: var(--on-bright); }
@@ -176,6 +176,7 @@ code { font-family: var(--code); font-size: 0.92em; }
 .feat:nth-of-type(3) { --on: var(--p1); --on-ink: var(--on-bright); }
 .feat:nth-of-type(4) { --on: var(--p2); --on-ink: var(--on-bright); }
 .feat:nth-of-type(5) { --on: var(--red); --on-ink: #fff; }
+.feat:nth-of-type(6) { --on: var(--p3); --on-ink: var(--on-bright); }
 
 /* ---------- getting it running: drag through the stages ---------- */
 .run { margin-top: var(--section); display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; min-height: 88svh; }
@@ -428,16 +429,17 @@ code { font-family: var(--code); font-size: 0.92em; }
 <section class="feats" id="features" aria-labelledby="feats-h">
   <h2 id="feats-h" data-rise>What it does for you</h2>
   <div class="feat on"><div><p class="say">Play with your mouse, no board needed.</p><p class="then">Click your darts onto the board. Every one of the 30 games works this way, on a laptop or a phone.</p></div><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Play with your mouse"></button></div>
-  <div class="feat"><div><p class="say">Connect your Autodarts board.</p><p class="then">Four ways: directly from Chrome or Edge, a bookmark on the Board Manager's page, or a small agent for Windows, macOS and Linux.</p></div><button class="switch" type="button" role="switch" aria-checked="false" aria-label="Connect your Autodarts board"></button></div>
+  <div class="feat"><div><p class="say">Connect your Autodarts board.</p><p class="then">At home the page talks to the board directly, in any browser. From a server on the internet: Chrome or Edge directly, a bookmark, or a small agent for Windows, macOS and Linux.</p></div><button class="switch" type="button" role="switch" aria-checked="false" aria-label="Connect your Autodarts board"></button></div>
   <div class="feat on"><div><p class="say">Invite friends to an online lobby.</p><p class="then">Up to four players with one code or link. Everyone sees the score live, and there is a chat.</p></div><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Invite friends to an online lobby"></button></div>
   <div class="feat"><div><p class="say">Keep a history of every game.</p><p class="then">Averages, wins and records per player. Encrypted in your browser before it is stored; a code or QR code takes it to another device.</p></div><button class="switch" type="button" role="switch" aria-checked="false" aria-label="Keep a history of every game"></button></div>
   <div class="feat"><div><p class="say">Run it on your own computer.</p><p class="then">One Python file with the standard library, plain JavaScript, no build step, no accounts, no tracking.</p></div><button class="switch" type="button" role="switch" aria-checked="false" aria-label="Run it on your own computer"></button></div>
+  <div class="feat"><div><p class="say">Made for the screen next to the board.</p><p class="then">The screen stays on during a game, one tap goes full screen, and it installs as an app on a tablet or a computer.</p></div><button class="switch" type="button" role="switch" aria-checked="false" aria-label="Made for the screen next to the board"></button></div>
 </section>
 
 <section class="run" id="run" aria-labelledby="run-h">
   <div class="clause" aria-live="polite">
     <h2 id="run-h">First, start the server</h2>
-    <p id="run-p">Python 3.9 or newer is all it needs. Docker works too.</p>
+    <p id="run-p">Unpack the zip from the latest release and run python3 server.py in its folder. Python 3.9 or newer is all it needs.</p>
   </div>
   <div class="stage">
     <div class="frag" data-stage="0"><div class="term" data-ui><code><span class="cmd">$ python3 server.py</span>
@@ -474,7 +476,7 @@ code { font-family: var(--code); font-size: 0.92em; }
 
 <section class="start" aria-labelledby="start-h">
   <h2 id="start-h" data-rise>Get it running with <span class="cmd"><code id="cmd">python3 server.py</code><button type="button" class="copy" id="copy">Copy</button></span></h2>
-  <p data-rise style="--i:1">Then open http://localhost:8080. Prefer Docker? <code>docker compose up -d</code>. Hosting it for friends on the internet is in the <a class="textlink" href="https://github.com/Detalo/darts-minigames/blob/main/deploy/README.md">hosting guide</a>.</p>
+  <p data-rise style="--i:1">Download the zip from the latest release, unpack it, run this in its folder and open http://localhost:8080. Prefer Docker? Put the release's <code>compose.yaml</code> in a folder and run <code>docker compose up -d</code>. Hosting it for friends on the internet is in the <a class="textlink" href="https://github.com/Detalo/darts-minigames/blob/main/deploy/README.md">hosting guide</a>.</p>
   <div class="actions" data-rise style="--i:2">
     <a class="btn" href="https://github.com/Detalo/darts-minigames/releases/latest">Download it
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M10 3v12M4.5 9.5 10 15l5.5-5.5M3 18h14"/></svg></a>
@@ -647,7 +649,7 @@ code { font-family: var(--code); font-size: 0.92em; }
 
   /* ---------- get it running: one slider drives clause and fragment ---------- */
   const STEPS = [
-    ["First, start the server", "Python 3.9 or newer is all it needs. Docker works too.", "Start the server"],
+    ["First, start the server", "Unpack the zip from the latest release and run python3 server.py in its folder. Python 3.9 or newer is all it needs.", "Start the server"],
     ["Then open it in a browser", "On the same computer or any device in your network. Pick a game from the overview.", "Open the browser"],
     ["Connect your board, or don't", "Direct, by bookmark or with a small agent. Without a board you click your darts.", "Connect the board"],
     ["Pick a game and throw", "The app counts, keeps the score and tells you whose turn it is.", "Play"],
