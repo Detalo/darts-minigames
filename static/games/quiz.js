@@ -168,7 +168,7 @@ export default defineGame({
         const cls = done ? (k === 0 ? "right" : k === z.answer ? "wrong" : "") : "";
         return `<button type="button" data-i="${i}" class="${cls}"${done || !mine ? " disabled" : ""}>${esc(q.a[k])}</button>`;
       }).join("") + `</div>` +
-      (done ? `<p class="quizRes">${z.answer === 0 ? `Right – ${this.name(z.p)} gets ${z.pot}` : z.answer < 0 ? "Time is up – the pot is gone" : "Wrong – the pot is gone"}</p>`
+      (done ? `<p class="quizRes">${z.answer === 0 ? `Right – ${esc(this.name(z.p))} gets ${z.pot}` : z.answer < 0 ? "Time is up – the pot is gone" : "Wrong – the pot is gone"}</p>`
         : mine ? "" : `<p class="quizRes">${esc(this.name(z.p))} is answering …</p>`);
   },
 

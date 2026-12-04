@@ -5,3 +5,4 @@ docs
 tools
 *.md
 .build-windows
+tests

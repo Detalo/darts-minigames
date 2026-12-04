@@ -19,6 +19,10 @@ There is no build step and nothing to install. The front end is plain ES modules
   [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) explains the structure.
 - **Test without a board** from the browser console with `darts.show("<id>")` and
   `darts.feed({ throws: [...] })`; `darts.feed({ throws: [] })` is the takeout.
+- **Run the tests** before a pull request: `node --test "tests/js/*.test.mjs"` and
+  `python3 -m unittest discover tests`. A new game is played through by
+  `tests/js/all-games.test.mjs` on its own; rules worth pinning down get their own
+  file, like `tests/js/x01.test.mjs`.
 - **Keep it dependency-free:** standard library on the server, no frameworks or
   bundlers in the browser.
 - **Line endings are mixed on purpose** (`.gitattributes` keeps them as they are).

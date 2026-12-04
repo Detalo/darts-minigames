@@ -499,6 +499,19 @@ What has deliberately been left open – as a note for later:
 * **A local game doesn't survive a reload** – only settings live in localStorage.
   Online, the lobby hands the game state back after a reload.
 
+## Automated tests
+Nothing to install - Node 22 or newer and the Python the server runs on:
+```
+node --test "tests/js/*.test.mjs"      # game rules
+python3 -m unittest discover tests     # server
+```
+`tests/js/harness.mjs` runs a mode's real rules without a page: `start(spec, { players })`
+throws the bull-off, `visit(game, "T20", "D16", "MISS")` plays one visit, and the test
+looks at `game.g`. `tests/js/all-games.test.mjs` plays **every** mode with random darts
+until it ends, for every allowed number of players - a new mode in `games/index.js` is
+covered by it automatically. A mode that cannot end with random darts gets an entry in
+`NO_END` there, with the reason. GitHub runs both on every push and pull request.
+
 ## Testing without a board
 In the browser console:
 ```js

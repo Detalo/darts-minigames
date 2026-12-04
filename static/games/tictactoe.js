@@ -11,7 +11,7 @@
    committed in onTurnEnd. */
 import { defineGame } from "../core/game.js";
 import { ORDER, R, RING_RULE, numberWedge, ringCounts, ringHint, ringSetup, ringShapes, segOf } from "../core/board.js";
-import { svg } from "../core/dom.js";
+import { esc, svg } from "../core/dom.js";
 import { play } from "../core/sound.js";
 import { GAME } from "../config.js";
 
@@ -172,7 +172,7 @@ export default defineGame({
     const g = this.g;
     if (!g.nums.length) return "";
     const head = `<div class="tttHead">` + [0, 1].map((p) =>
-      `<span style="--pc:${this.col(p)}">${this.markSvg(p)}${this.name(p)}<b>${g.won[p]}</b></span>`).join("") + `</div>`;
+      `<span style="--pc:${this.col(p)}">${this.markSvg(p)}${esc(this.name(p))}<b>${g.won[p]}</b></span>`).join("") + `</div>`;
     return `<div class="tttStage">${g.legs > 1 ? head : ""}${this.gridHtml()}</div>`;
   },
 

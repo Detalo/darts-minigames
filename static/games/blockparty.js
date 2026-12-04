@@ -18,6 +18,7 @@ import { defineGame } from "../core/game.js";
 import { ORDER, R, boardTag, pt, segOf } from "../core/board.js";
 import { play } from "../core/sound.js";
 import { GAME } from "../config.js";
+import { esc } from "../core/dom.js";
 
 const W = 10;
 const H = 15;
@@ -328,7 +329,7 @@ export default defineGame({
       step(1, "Rotation", t1 ? `${this.rotOf(t1, this.typeOf(t0)) * 90}°` : "") +
       step(2, "Column", st.drop ? (st.drop.y < 0 ? "✕" : `${st.drop.x + 1}`) : "") + `</div>`;
     const boards = this.seats().map((p) => `<div class="bpPlayer${play && p === g.thrower ? " active" : ""}${st.out[p] ? " out" : ""}" style="--pc:${this.col(p)}">` +
-      `<div class="bpName"><b>${this.name(p)}</b><span>${st.lines[p]} ${st.lines[p] === 1 ? "row" : "rows"}</span></div>` +
+      `<div class="bpName"><b>${esc(this.name(p))}</b><span>${st.lines[p]} ${st.lines[p] === 1 ? "row" : "rows"}</span></div>` +
       this.gridHtml(p, st) + `</div>`).join("");
     return `<div class="bpStage">${steps}<div class="bpBoards">${boards}</div></div>`;
   },

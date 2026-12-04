@@ -364,9 +364,9 @@ const GameBase = {
     this.render();
   },
 
-  newGame() {
+  /* n is only passed by the tests - the page always takes the current count. */
+  newGame(n = playerCount()) {
     const cfg = GAME[this.id] || {};             // defaults from the configuration
-    const n = playerCount();
     // First the skeleton with the number of players, then config and newState -
     // so newState(cfg) can already create per-player arrays via this.arr().
     this.g = { phase: (this.setup && this.setup.length) ? "setup" : "bull",   // setup -> bull -> play -> done
@@ -452,10 +452,11 @@ const GameBase = {
     this.drag = null; this.dragFrom = null; this.dragged = false;
   },
 
-  /* Big overlay above the board. */
+  /* Big overlay above the board. main and sub are plain text - they often
+     carry player names, and online those come from the other browser. */
   flash(main, sub, ms = UI.flashMs) {
     const el = this.flashEl;
-    el.innerHTML = `<b>${main}</b>` + (sub ? `<span>${sub}</span>` : "");
+    el.innerHTML = `<b>${esc(main)}</b>` + (sub ? `<span>${esc(sub)}</span>` : "");
     el.classList.add("show");
     clearTimeout(this._flashT);
     this._flashT = setTimeout(() => el.classList.remove("show"), ms);

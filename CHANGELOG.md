@@ -2,6 +2,15 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Tests: every game is played through with random darts for every number of
+  players, plus rule tests for 501 and Halve It and tests for the server.
+  GitHub runs them on every push and pull request.
+- Player names are shown as text everywhere: a name like `<s>Tim` in an online lobby
+  no longer turns into markup in the overlay or in the score tables of Halve It,
+  Shanghai, Boccia, Quiz Pot, Block Party and Tic-Tac-Toe.
+
 ## 2.0.0 – 2026-12-04
 
 - 20 new games, 30 in all, in four groups: classic games, mini-games, table games

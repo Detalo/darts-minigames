@@ -3,7 +3,7 @@
    all the others. */
 import { defineGame } from "../core/game.js";
 import { coordsOf, distTo, hitMarker, link, mm, nameOf } from "../core/board.js";
-import { svg } from "../core/dom.js";
+import { esc, svg } from "../core/dom.js";
 import { UI } from "../config.js";
 
 export default defineGame({
@@ -129,7 +129,7 @@ export default defineGame({
     return this.g.log.map((e) =>
       `<li>Round ${e.round}: ${e.d.map((d) => (isFinite(d) ? mm(d) : "–")).join(" · ")} → ` +
       (e.winner === null ? "no point"
-        : `<b style="color:${this.col(e.winner)}">${this.name(e.winner)} +${e.points}</b>`) + `</li>`).join("");
+        : `<b style="color:${this.col(e.winner)}">${esc(this.name(e.winner))} +${e.points}</b>`) + `</li>`).join("");
   },
 
   box(t) { return { main: mm(this.dist(t)).replace(" mm", ""), sub: "mm · " + nameOf(t) }; },

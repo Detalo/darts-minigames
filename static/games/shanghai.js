@@ -6,6 +6,7 @@ import { defineGame } from "../core/game.js";
 import { R, markWedge, numberWedge, scoreOf, segOf } from "../core/board.js";
 import { play } from "../core/sound.js";
 import { GAME } from "../config.js";
+import { esc } from "../core/dom.js";
 
 export default defineGame({
   id: "shanghai",
@@ -78,7 +79,7 @@ export default defineGame({
 
   sideHtml() {
     const g = this.g;
-    const head = `<tr><th class="h">Number</th>` + this.seats().map((p) => `<th class="p${p}">${this.name(p)}</th>`).join("") + "</tr>";
+    const head = `<tr><th class="h">Number</th>` + this.seats().map((p) => `<th class="p${p}">${esc(this.name(p))}</th>`).join("") + "</tr>";
     return head + Array.from({ length: g.rounds }, (_, i) => `<tr><td class="h">${i + 1}</td>` +
       this.seats().map((p) => {
         const v = g.cards[p][i];

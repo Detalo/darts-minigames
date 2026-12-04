@@ -677,7 +677,8 @@ class Handler(SimpleHTTPRequestHandler):
         time in the URL, every changed file is a new URL."""
         full = os.path.join(STATIC, rel)
         try:
-            src = open(full, encoding="utf-8").read()
+            with open(full, encoding="utf-8") as f:
+                src = f.read()
         except OSError:
             return False
         base = os.path.dirname(full)
@@ -769,7 +770,8 @@ class Handler(SimpleHTTPRequestHandler):
         """Serve index.html and append the file time to every js/css reference,
         so the browser is sure to reload after a change."""
         p = os.path.join(STATIC, "index.html")
-        html = open(p, encoding="utf-8").read()
+        with open(p, encoding="utf-8") as f:
+            html = f.read()
 
         def stamp(m):
             f = m.group(2)

@@ -4,7 +4,7 @@
    (rounded up). Everyone starts on 40, the highest score wins at the end. */
 import { defineGame } from "../core/game.js";
 import { ORDER, R, MARK, bedWedge, markBull, markWedge, numberWedge, scoreOf, segOf } from "../core/board.js";
-import { svg } from "../core/dom.js";
+import { esc, svg } from "../core/dom.js";
 import { play } from "../core/sound.js";
 
 const START = 40;
@@ -93,7 +93,7 @@ export default defineGame({
   /* The rounds one below the other, with what each brought per player. */
   sideHtml() {
     const g = this.g;
-    const head = `<tr><th class="h">Target</th>` + this.seats().map((p) => `<th class="p${p}">${this.name(p)}</th>`).join("") + "</tr>";
+    const head = `<tr><th class="h">Target</th>` + this.seats().map((p) => `<th class="p${p}">${esc(this.name(p))}</th>`).join("") + "</tr>";
     return head + TARGETS.map((t, i) => `<tr><td class="h">${t.text === "any double" ? "D" : t.text === "any triple" ? "T" : t.text}</td>` +
       this.seats().map((p) => {
         const v = g.cards[p][i];
