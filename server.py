@@ -454,6 +454,13 @@ class Handler(SimpleHTTPRequestHandler):
     server_version = "Darts Minigames"
     sys_version = ""
 
+    # Python's guess for these is missing or too vague on some systems.
+    extensions_map = dict(SimpleHTTPRequestHandler.extensions_map, **{
+        ".webmanifest": "application/manifest+json",
+        ".svg": "image/svg+xml",
+        ".mp4": "video/mp4",
+    })
+
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=STATIC, **kw)
 

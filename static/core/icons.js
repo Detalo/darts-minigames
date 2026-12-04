@@ -168,3 +168,24 @@ export function iconSvg(name) {
     `<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" ` +
     `stroke-linejoin="round">${i.art}</g></svg>`;
 }
+
+/* Icons for the buttons in the bar – same box and stroke as the tiles,
+   but in the button's own text colour. */
+const BAR = {
+  /* Corners pointing out: go full screen. */
+  fullscreen: `<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>`,
+  /* Corners pointing in: leave full screen. */
+  fullscreenExit: `<path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/>`,
+  /* Speaker with sound waves. */
+  sound: `<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>`,
+  /* Speaker, struck off. */
+  soundOff: `<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>`,
+  /* Two sliders: the settings. */
+  settings: `<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/>`,
+};
+
+export function barIcon(name) {
+  return `<svg class="barIc" viewBox="0 0 24 24" aria-hidden="true">` +
+    `<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" ` +
+    `stroke-linejoin="round">${BAR[name]}</g></svg>`;
+}

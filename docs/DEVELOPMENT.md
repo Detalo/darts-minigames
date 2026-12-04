@@ -394,9 +394,22 @@ closing) can be switched off
 with **Motion and animations**; a system with `prefers-reduced-motion`
 doesn't get to see it anyway.
 
+## Screen: awake, full screen, installable
+- **Awake** (`core/awake.js`): `main.js` calls `awake.want(true)` whenever a game view
+  is shown and `want(false)` otherwise. It takes a Screen Wake Lock where the browser
+  allows one (secure context: https or localhost) and takes it again when the tab
+  comes back; anywhere else it plays `keep-awake.mp4`, a 1.5 KB silent black loop,
+  which keeps mobile browsers from dimming. `UI.wakeLock` switches it off.
+- **Full screen** (`core/screen.js`): the button in the bar, removed where the
+  browser has no element full screen (Safari on the iPhone).
+- **Installable**: `manifest.webmanifest` plus `icons/`. Chrome and Edge only offer
+  "Install app" in a secure context; over plain `http://` from another device a
+  home-screen shortcut still works, it just opens with the browser's bars.
+  `core/theme.js` sets `<meta name="theme-color">` to the theme's background.
+
 ## Settings
-The cog in the nav bar opens a window with the knobs from `config.js`:
-theme and motion, overlay duration, zoom on the hit, darts per visit, how far
+The settings button in the nav bar opens a window with the knobs from `config.js`:
+theme and motion, keeping the screen on, overlay duration, zoom on the hit, darts per visit, how far
 "Undo" reaches, snap radius, volume and the individual sounds, player colours,
 board colours and the game modes' defaults.
 

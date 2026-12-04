@@ -56,6 +56,11 @@ export const themeOptions = () => Object.entries(THEMES).map(([id, t]) => [id, t
 /* Set the theme: it is no more than one attribute on <html> – CSS does the rest. */
 export function applyTheme(id) {
   document.documentElement.dataset.theme = THEMES[id] ? id : "classic";
+  // The browser's bar (Android, the installed app's title bar) takes the
+  // theme's background, so it does not sit there as a foreign stripe.
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  if (meta && bg) meta.setAttribute("content", bg);
 }
 
 /* Motion on or off. "off" stops every animation in style.css;
