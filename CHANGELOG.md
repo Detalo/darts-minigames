@@ -4,6 +4,8 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- Online: a game state is only taken from the host or from the browser whose turn it
+  is. A tab that fell behind can no longer overwrite the match for everyone.
 - The screen stays on while a game is open, so a tablet next to the board no longer
   goes dark mid-leg. Uses the Screen Wake Lock API where the browser offers it
   (https or localhost) and a tiny silent video elsewhere, such as a tablet opening

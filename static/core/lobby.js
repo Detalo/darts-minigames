@@ -72,6 +72,7 @@ let busy = () => false;  // is a game running right now? (set by main.js)
 let es = null;
 let gen = 0;
 let lastSeq = 0;       // highest sequence number seen in this lobby
+let hostId = "";       // who sent the last seat assignment - only the host does
 
 function rnd(n) {
   const r = new Uint32Array(n);
@@ -107,6 +108,9 @@ export const myId = () => me;
 export const seatList = () => seats.slice();
 export const seatCount = () => seats.length;
 export const ownerOf = (p) => seats[p];
+/* The host's ID: the sender of the last seat assignment, since only the host
+   sends one. Empty until the first one has arrived. */
+export const hostOf = () => (isHost() ? me : hostId);
 export const owns = (p) => !isOnline() || seats[p] === me;
 export const mySeats = () => seats.map((id, p) => (id === me ? p : -1)).filter((p) => p >= 0);
 export const fixedName = (p) => (isOnline() ? fixed[p] || "" : "");
@@ -215,9 +219,13 @@ function open(kind, c) {
     const own = d.from === me;
     // The seat assignment is the same for everyone, the host himself too
     // after a reload - hence before the echo check.
-    if (d.payload.kind === "seats") { adoptSeats(d.payload); return announce(); }
+    if (d.payload.kind === "seats") {
+      if (d.from) hostId = String(d.from);
+      adoptSeats(d.payload);
+      return announce();
+    }
     if (own && !d.replay && d.payload.kind !== "chat") return;
-    const msg = Object.assign({}, d.payload, { own, replay: !!d.replay });
+    const msg = Object.assign({}, d.payload, { own, replay: !!d.replay, from: String(d.from || "") });
     msgSubs.forEach((f) => f(msg));
   };
   es.onerror = () => { if (myGen === gen) { peers = 0; announce(); } };
@@ -228,7 +236,7 @@ function open(kind, c) {
 function close() {
   gen += 1;
   if (es) { es.close(); es = null; }
-  mode = "off"; code = ""; peers = 0; lastSeq = 0;
+  mode = "off"; code = ""; peers = 0; lastSeq = 0; hostId = "";
   ids = []; seats = []; skip = []; known = []; fixed = {};
 }
 

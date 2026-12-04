@@ -99,6 +99,16 @@ means: the same tab, reloaded – the id lives in sessionStorage. A tab that was
 closed and opened again is a new participant; the host gives it its seat back
 in the seat assignment.
 
+**Who may move the match on.** Every browser keeps its own copy of the game state
+and takes a new one only from the host, or from the browser that owns the seat
+throwing in its *current* copy (`senderMayDrive()` in core/game.js, checked in
+main.js). A tab that fell behind and thinks it is its turn can no longer
+overwrite the match for everyone; the others log "ignored a game state" in the
+console. States replayed after a reload are always taken. The host is whoever
+sent the last seat assignment. Limit: the sender id is written by the browser
+itself and the server passes it on unchecked, so this stops mistakes, not
+someone who forges messages on purpose – the lobby code is still the only key.
+
 Each game says on its tile how many players it takes (`players: [min, max]` in
 the description). If the chosen number doesn't fit, the tile is faded. The
 order at the board is set by the bull-off (`g.order`); "taking turns" always
