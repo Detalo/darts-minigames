@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Darts Minigames – Webserver der Minispiel-Plattform (nur Standardbibliothek).
+"""Darts Minigames – web server for the minigame platform (standard library only).
 
-Der Server spricht nie mit einem Board. Er tut zwei Dinge:
+The server never talks to a board. It does two things:
 
-- er liefert das Frontend aus static/
-- er vermittelt zwischen Agent und Browser: ein Agent im Heimnetz eines
-  Spielers meldet den Board-Zustand unter seinem Code an, der Browser
-  desselben Spielers liest ihn per SSE wieder aus. Befehle (start/stop/reset)
-  gehen den Weg rueckwaerts – sie reisen als Antwort auf die naechste
-  Meldung des Agenten, damit im Heimnetz kein Port offen sein muss.
+- it serves the frontend from static/
+- it relays between agent and browser: an agent on a player's home network
+  reports the board state under its code, and the same player's browser
+  reads it back via SSE. Commands (start/stop/reset) travel the other way –
+  they ride back as the reply to the agent's next report, so no port has to
+  be open on the home network.
 
-Wer direkt zum Board verbindet (Transport "direct" im Browser), braucht von
-hier nur die statischen Dateien.
+Anyone using a direct connection to the board (transport "direct" in the
+browser) only needs the static files from here.
 
-    python3 server.py            # http://localhost:8080  (PORT=... zum Aendern)
+    python3 server.py            # http://localhost:8080  (PORT=... to change)
 
-Hinter nginx: proxy_buffering fuer /api/stream ausschalten, sonst kommt der
-SSE-Strom nie beim Browser an. Beispiel in docs/ANBINDUNG.md.
+Behind nginx: turn proxy_buffering off for /api/stream, otherwise the SSE
+stream never reaches the browser. Example in docs/CONNECTING.md.
 """
 import json
 import os
@@ -34,15 +34,15 @@ AGENT = os.path.join(HERE, "agent")
 
 
 def _build_id():
-    """Kennung des ausgelieferten Standes: die juengste Datei im Auslieferungs-
-    verzeichnis, server.py eingeschlossen.
+    """Identifies the deployed build: the newest file in the served
+    directory, server.py included.
 
-    Sie haengt an jeder versionierten Adresse. Der Grund: die Dateizeit allein
-    genuegt nicht. Was der Server aus einer JS-Datei macht, haengt auch davon ab,
-    was server.py damit tut - aendert sich nur der Server, bleibt die Dateizeit
-    gleich, die Adresse gleich, und ein Proxy davor liefert weiter den alten
-    Koerper. Genau das ist passiert. Ein blosser Neustart aendert die Kennung
-    dagegen nicht, ein Ausrollen schon.
+    It is appended to every versioned URL. The reason: the file time alone is
+    not enough. What the server makes of a JS file also depends on what
+    server.py does with it - if only the server changes, the file time stays
+    the same, so does the URL, and a proxy in front keeps serving the old
+    body. That is exactly what happened. A plain restart does not change the
+    ID; a deployment does.
     """
     newest = 0.0
     for root, dirs, files in os.walk(STATIC):
@@ -65,37 +65,37 @@ PORT = int(os.environ.get("PORT", "8080"))
 CODE_RE = re.compile(r"^[A-Z0-9]{6,16}$")
 COMMANDS = ("start", "stop", "reset")
 
-# Grenzen. Ohne sie kann ein Fremder den Dienst mit einer einzigen grossen
-# Anfrage oder mit vielen erfundenen Raeumen umbringen - beides geprueft.
-MAX_BODY = 64 * 1024        # ein Board-Zustand ist ein paar hundert Byte
-MAX_ROOMS = 200             # so viele gleichzeitige Agenten reichen bei Weitem
-MAX_SUBS_TOTAL = 120        # offene SSE-Stroeme insgesamt (je einer ein Thread)
+# Limits. Without them a stranger can take the service down with a single
+# large request or with lots of made-up rooms - both tested.
+MAX_BODY = 64 * 1024        # a board state is a few hundred bytes
+MAX_ROOMS = 200             # this many concurrent agents is plenty
+MAX_SUBS_TOTAL = 120        # open SSE streams in total (one thread each)
 MAX_SUBS_PER_ROOM = 8
 
-# Chat. Der Verlauf liegt im Arbeitsspeicher der Lobby, damit ihn ein Browser
-# nach einem Neuladen wiederbekommt - er ist also die einzige Stelle, an der
-# der Server Text eines Nutzers aufhebt. Deshalb sind beide Grenzen hart:
-# 200 Lobbys * 40 Zeilen * 400 Zeichen sind auch im schlimmsten Fall wenige MB.
-CHAT_KEEP = 40              # Zeilen, die eine Lobby vorhaelt
-MAX_CHAT_TEXT = 400         # Zeichen je Zeile, laenger wird abgeschnitten
+# Chat. The history lives in the lobby's memory so a browser gets it back
+# after a reload - which makes it the only place where the server keeps a
+# user's text. Hence both limits are hard: 200 lobbies * 40 lines * 400
+# characters is only a few MB even in the worst case.
+CHAT_KEEP = 40              # lines a lobby keeps
+MAX_CHAT_TEXT = 400         # characters per line, longer is cut off
 MAX_CHAT_NAME = 20
 
-# In den Agenten und in der Anleitung steht diese Adresse als Vorgabe. Beim
-# Herunterladen wird sie durch die Adresse ersetzt, unter der die Seite gerade
-# erreicht wird - so passt sie immer, auch wenn die Domain sich aendert, und der
-# Mitspieler muss nur noch sein Board eintragen.
+# The agents and the instructions carry this address as the default. On
+# download it is replaced by the address the site is currently reached
+# under - so it always fits, even if the domain changes, and the other
+# player only has to enter their board.
 PLACEHOLDER_ORIGIN = os.environ.get("PLACEHOLDER_ORIGIN", "https://darts.example.org")
 
-# Wem duerfen wir X-Forwarded-For glauben? Hinter nginx kommen sonst alle
-# Anfragen von derselben Adresse und die Ratenbegrenzung waere wirkungslos -
-# ungepruefte Uebernahme waere aber genauso falsch, der Kopf ist faelschbar.
+# Whose X-Forwarded-For may we believe? Behind nginx all requests otherwise
+# come from the same address and rate limiting would be useless - but taking
+# it unchecked would be just as wrong, the header can be forged.
 TRUSTED_PROXIES = set(
     x.strip() for x in os.environ.get("TRUSTED_PROXIES", "127.0.0.1").split(",") if x.strip()
 )
 
 
 class RateLimit:
-    """Ein Eimer je Adresse: rate Anfragen je Sekunde, bis zu burst am Stueck."""
+    """One bucket per address: rate requests per second, up to burst at once."""
 
     def __init__(self, rate, burst, cap=5000):
         self.rate, self.burst, self.cap = rate, burst, cap
@@ -105,7 +105,7 @@ class RateLimit:
     def allow(self, key):
         now = time.time()
         with self._lock:
-            if len(self._b) > self.cap:        # nicht selbst zum Speicherleck werden
+            if len(self._b) > self.cap:        # don't become a memory leak ourselves
                 cutoff = now - 300
                 for k in [k for k, v in self._b.items() if v[1] < cutoff]:
                     del self._b[k]
@@ -120,10 +120,10 @@ class RateLimit:
             return True
 
 
-# Ein Agent meldet ~1x/s, ein Browser deutlich seltener. Grosszuegig gewaehlt,
-# weil ohne gesetztes TRUSTED_PROXIES alle Anfragen vom Proxy zu kommen scheinen
-# und sich das Kontingent dann teilen. Fuer die Sicherheit kostet das nichts:
-# gegen 32^8 moegliche Codes ist auch 20/s vollkommen aussichtslos.
+# An agent reports ~1x/s, a browser far less often. Chosen generously because
+# without TRUSTED_PROXIES set, all requests appear to come from the proxy and
+# then share the allowance. It costs nothing in security: against 32^8
+# possible codes even 20/s is hopeless.
 limiter = RateLimit(rate=20.0, burst=60)
 
 
@@ -132,10 +132,10 @@ class RoomsFull(Exception):
 
 
 class Rooms:
-    """Ein Raum je Agenten-Code: letzter Zustand, offene Befehle, Abonnenten."""
+    """One room per agent code: last state, pending commands, subscribers."""
 
-    TTL = 30          # Sekunden ohne Meldung, dann gilt der Agent als weg
-    SWEEP = 600       # so lange wird ein toter Raum noch aufgehoben
+    TTL = 30          # seconds without a report before the agent counts as gone
+    SWEEP = 600       # how long a dead room is still kept
 
     def __init__(self):
         self._rooms = {}
@@ -147,7 +147,7 @@ class Rooms:
             if not create:
                 return None
             if len(self._rooms) >= MAX_ROOMS:
-                # Erst die toten wegraeumen, und nur wenn danach Platz ist, anlegen.
+                # Clear out the dead ones first, and only create if there is room afterwards.
                 self._drop_dead(time.time())
                 if len(self._rooms) >= MAX_ROOMS:
                     return None
@@ -156,8 +156,8 @@ class Rooms:
         return r
 
     def _drop_dead(self, now):
-        """Raeume ohne Agenten und ohne Zuschauer vergessen. Ruft nur auf, wer
-        den Lock haelt."""
+        """Forget rooms with no agent and no watchers. Only call while
+        holding the lock."""
         for code in [c for c, r in self._rooms.items()
                      if not r["subs"] and (now - r["seen"]) > self.SWEEP]:
             del self._rooms[code]
@@ -178,11 +178,11 @@ class Rooms:
 
     # --- Agent ----------------------------------------------------------
     def push(self, code, state, board, message):
-        """Zustand uebernehmen und verteilen.
+        """Take over the state and distribute it.
 
-        Zurueck gehen die offenen Befehle und die Auskunft, ob ueberhaupt ein
-        Browser an diesem Raum haengt. Haengt keiner, darf der Agent sich
-        zurueckhalten – niemand wartet auf seine Meldungen."""
+        Returns the pending commands and whether any browser is attached to
+        this room at all. If none is, the agent may hold back – nobody is
+        waiting for its reports."""
         with self._lock:
             r = self._room(code)
             if r is None:
@@ -207,13 +207,13 @@ class Rooms:
             r = self._rooms.get(code)
             if r is None or (time.time() - r["seen"]) >= self.TTL:
                 return False
-            if cmd not in r["cmds"]:          # doppelte Klicks nicht stapeln
+            if cmd not in r["cmds"]:          # don't stack double clicks
                 r["cmds"].append(cmd)
             return True
 
     def subscribe(self, code):
-        """Gibt None zurueck, wenn schon genug Stroeme offen sind - jeder kostet
-        einen Thread, und davon hat die Maschine nicht beliebig viele."""
+        """Returns None if enough streams are already open - each one costs
+        a thread, and the machine does not have unlimited threads."""
         q = queue.Queue(maxsize=100)
         with self._lock:
             if sum(len(r["subs"]) for r in self._rooms.values()) >= MAX_SUBS_TOTAL:
@@ -231,7 +231,7 @@ class Rooms:
                 r["subs"].remove(q)
 
     def sweep(self):
-        """Raeume vergessen, an denen weder ein Agent noch ein Browser haengt."""
+        """Forget rooms with neither an agent nor a browser attached."""
         with self._lock:
             self._drop_dead(time.time())
 
@@ -241,28 +241,28 @@ class Rooms:
 
 
 class Lobbies:
-    """Ein Treffpunkt je Lobby-Code fuer zwei Browser.
+    """One meeting point per lobby code for two browsers.
 
-    Anders als bei den Agenten-Raeumen geht es hier nicht um ein Board, sondern
-    um den Spielstand: Wer gerade wirft, schickt ihn, der andere bekommt ihn.
+    Unlike the agent rooms, this is not about a board but about the game
+    state: whoever is throwing sends it, the other one receives it.
 
-    Zwei Dinge werden aufgehoben und einem neu hinzukommenden Strom sofort
-    nachgeliefert (jeweils mit replay=True markiert, damit der Browser sie von
-    frischen Nachrichten unterscheiden kann):
+    Two things are kept and replayed straight away to a newly joining stream
+    (each marked replay=True so the browser can tell them apart from fresh
+    messages):
 
-      * der **letzte Spielstand** - sonst saehe ein beitretender oder gerade neu
-        geladener Browser bis zum naechsten Wurf gar nichts;
-      * der **Chatverlauf** der letzten CHAT_KEEP Zeilen - ein F5 soll das
-        Gespraech nicht loeschen.
+      * the **last game state** - otherwise a joining or freshly reloaded
+        browser would see nothing until the next dart;
+      * the **chat history** of the last CHAT_KEEP lines - an F5 should not
+        wipe the conversation.
 
-    Beides liegt getrennt: eine Chatzeile darf den Spielstand nicht verdraengen,
-    sonst wuerde nach dem Plaudern der Stand nicht mehr nachgeliefert.
+    The two are kept apart: a chat line must not push out the game state,
+    otherwise after some chatting the state would no longer be replayed.
 
-    Dazu meldet die Lobby jede Aenderung der Anwesenheit von sich aus an alle
-    (presence). Ohne das erfuehre der Gastgeber erst beim naechsten Wurf, dass
-    sein Mitspieler ueberhaupt da ist."""
+    On top of that the lobby announces every change in presence to everyone
+    on its own (presence). Without it the host would only learn at the next
+    dart that the other player is there at all."""
 
-    TTL = 120      # Sekunden ohne Lebenszeichen, dann gilt die Lobby als leer
+    TTL = 120      # seconds without a sign of life before the lobby counts as empty
     SWEEP = 1800
 
     def __init__(self):
@@ -279,8 +279,8 @@ class Lobbies:
 
     @staticmethod
     def _fan(subs, msg):
-        """An alle Zuhoerer verteilen. Ein voller Eimer wird uebergangen - der
-        Strom haengt dann ohnehin, und blockieren duerfen wir hier nicht."""
+        """Distribute to all listeners. A full bucket is skipped - that stream
+        is stuck anyway, and we must not block here."""
         for q in subs:
             try:
                 q.put_nowait(msg)
@@ -288,12 +288,12 @@ class Lobbies:
                 pass
 
     def send(self, code, msg):
-        """Nachricht ablegen und an alle Zuhoerer verteilen.
+        """Store a message and distribute it to all listeners.
 
-        Gibt die Zahl der Zuhoerer und die laufende Nummer zurueck. Die Nummer
-        geht an den Absender zurueck und im Strom an alle: der Browser erkennt
-        daran doppelt Zugestelltes, wenn ein abgerissener SSE-Strom sich neu
-        verbindet und den Verlauf ein zweites Mal bekommt."""
+        Returns the number of listeners and the sequence number. The number
+        goes back to the sender and to everyone in the stream: the browser
+        uses it to spot duplicates when a dropped SSE stream reconnects and
+        receives the history a second time."""
         now = time.time()
         kind = msg["payload"].get("kind") if isinstance(msg.get("payload"), dict) else None
         with self._lock:
@@ -308,10 +308,10 @@ class Lobbies:
             v["seq"] += 1
             v["seen"] = now
             msg = dict(msg, seq=v["seq"])
-            # Aufgehoben wird nur, was ein neu hinzukommender Strom braucht:
-            # der letzte Spielstand und der Chat. Alles andere (etwa die kurze
-            # Vorstellung "so heisse ich") wird durchgereicht und vergessen -
-            # sonst verdraengte es den Spielstand aus seinem einen Fach.
+            # Only what a newly joining stream needs is kept: the last game
+            # state and the chat. Everything else (such as the short
+            # "this is my name" introduction) is passed through and forgotten -
+            # otherwise it would push the game state out of its single slot.
             if kind == "chat":
                 v["chat"].append(msg)
                 del v["chat"][:-CHAT_KEEP]
@@ -322,8 +322,8 @@ class Lobbies:
         return len(subs), msg["seq"]
 
     def subscribe(self, code):
-        """Anmelden. Zurueck kommen der eigene Eimer, der letzte Spielstand und
-        der Chatverlauf - beides darf sofort raus."""
+        """Subscribe. Returns our own bucket, the last game state and the
+        chat history - both may go out straight away."""
         q = queue.Queue(maxsize=100)
         with self._lock:
             if sum(len(v["subs"]) for v in self._l.values()) >= MAX_SUBS_TOTAL:
@@ -346,9 +346,9 @@ class Lobbies:
                 v["subs"].remove(q)
 
     def announce(self, code):
-        """Allen sagen, wie viele gerade zuhoeren. Wird nach dem Anmelden und
-        nach dem Abmelden gerufen; ein Strom, der erst beim naechsten Schreiben
-        merkt, dass sein Browser weg ist, korrigiert sich damit von selbst."""
+        """Tell everyone how many are listening right now. Called after
+        subscribing and after unsubscribing; a stream that only notices on
+        its next write that its browser is gone corrects itself this way."""
         with self._lock:
             v = self._l.get(code)
             subs = list(v["subs"]) if v else []
@@ -370,7 +370,7 @@ def valid_code(code):
 
 class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    # Nicht verraten, welche Python-Version hier laeuft.
+    # Don't reveal which Python version runs here.
     server_version = "Darts Minigames"
     sys_version = ""
 
@@ -378,9 +378,9 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*a, directory=STATIC, **kw)
 
     def client_ip(self):
-        """Die Adresse, auf die die Ratenbegrenzung zaehlt. Hinter einem
-        bekannten Proxy der letzte Eintrag aus X-Forwarded-For, sonst der
-        direkte Gegenueber - ein fremder Kopf darf nichts aushebeln."""
+        """The address rate limiting counts against. Behind a known proxy the
+        last entry of X-Forwarded-For, otherwise the direct peer - a foreign
+        header must not be able to override anything."""
         peer = self.client_address[0]
         if peer in TRUSTED_PROXIES:
             xff = self.headers.get("X-Forwarded-For")
@@ -391,24 +391,24 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
 
-    # Der Melde-Endpunkt darf von der Seite des Board-Managers aus angesprochen
-    # werden - nur so kann das Lesezeichen (siehe docs/ANBINDUNG.md, Weg 2) ohne
-    # heruntergeladenes Skript auskommen. Alles andere bleibt bei "eigene
-    # Herkunft": hier liegt nichts, was ein fremdes Schriftstueck lesen duerfte.
-    # Das ist ungefaehrlich, weil der Endpunkt kein Geheimnis herausgibt - er
-    # nimmt einen Zustand entgegen, und wer das tut, muss ohnehin den Code
-    # kennen. Ohne Anmeldedaten (keine Cookies, kein Credentials-Modus) kann
-    # eine fremde Seite damit auch niemanden nachahmen.
-    OFFEN = ("/api/agent/state",)
+    # The report endpoint may be called from the Board Manager's page - that is
+    # the only way the bookmark (see docs/CONNECTING.md, option 2) can do
+    # without a downloaded script. Everything else stays same-origin: nothing
+    # here is meant to be read by a foreign document.
+    # This is harmless because the endpoint gives away no secret - it accepts
+    # a state, and whoever does that has to know the code anyway. Without
+    # credentials (no cookies, no credentials mode) a foreign page cannot
+    # impersonate anyone with it either.
+    OPEN = ("/api/agent/state",)
 
     def do_OPTIONS(self):
-        """Vorabfrage des Browsers zum Melde-Endpunkt."""
-        pfad = urlparse(self.path).path
-        if pfad not in self.OFFEN:
+        """The browser's preflight request for the report endpoint."""
+        path = urlparse(self.path).path
+        if path not in self.OPEN:
             return self.send_error(404)
         self.send_response(204)
-        # Allow-Origin setzt end_headers fuer diesen Pfad - hier nicht noch
-        # einmal, sonst steht der Kopf zweimal da und der Browser verwirft ihn.
+        # end_headers sets Allow-Origin for this path - not again here,
+        # otherwise the header appears twice and the browser discards it.
         self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("Access-Control-Max-Age", "86400")
@@ -416,12 +416,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
 
     def end_headers(self):
-        if urlparse(self.path).path in self.OFFEN:
+        if urlparse(self.path).path in self.OPEN:
             self.send_header("Access-Control-Allow-Origin", "*")
-        # Spielwerkzeug: nie cachen, sonst zeigt der Browser alte Spielstaende an.
+        # A game tool: never cache, otherwise the browser shows stale scores.
         self.send_header("Cache-Control", "no-store, must-revalidate")
-        # Die Seite laedt nichts von fremden Servern und gehoert in keinen
-        # fremden Rahmen. Der Proxy davor darf das gern wiederholen.
+        # The site loads nothing from foreign servers and belongs in no
+        # foreign frame. The proxy in front is welcome to repeat this.
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -432,7 +432,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def _too_many(self):
-        self._json(429, {"error": "zu viele Anfragen"})
+        self._json(429, {"error": "too many requests"})
 
     def _rate_ok(self):
         if limiter.allow(self.client_ip()):
@@ -449,8 +449,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def _body(self):
-        """Liest den Koerper - aber nur bis MAX_BODY. Ohne Grenze legt eine
-        einzige grosse Anfrage den Dienst lahm; gemessen und behoben."""
+        """Reads the body - but only up to MAX_BODY. Without a limit a single
+        large request takes the service down; measured and fixed."""
         try:
             n = int(self.headers.get("Content-Length") or 0)
         except ValueError:
@@ -473,41 +473,41 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
         if not self._rate_ok():
             return
-        body = self._body()          # immer lesen, sonst verschluckt sich keep-alive
+        body = self._body()          # always read it, otherwise keep-alive chokes
         if body is None:
-            return self._json(413, {"error": "Anfrage zu gross"})
+            return self._json(413, {"error": "request too large"})
 
         if path == "/api/agent/state":
             code = self._code(body)
             if not valid_code(code):
-                return self._json(400, {"error": "ungueltiger Code"})
+                return self._json(400, {"error": "invalid Agent ID"})
             state = body.get("state")
             if state is not None and not isinstance(state, dict):
-                return self._json(400, {"error": "state muss ein Objekt sein"})
+                return self._json(400, {"error": "state must be an object"})
             rooms.sweep()
             board = str(body.get("board") or "")[:40]
             message = str(body.get("message") or "")[:200]
             try:
                 cmds, watched = rooms.push(code, state, board, message)
             except RoomsFull:
-                return self._json(503, {"error": "Server ist ausgelastet"})
+                return self._json(503, {"error": "server is busy"})
             return self._json(200, {"ok": True, "cmds": cmds, "watched": watched})
 
         if path == "/api/lobby/send":
             code = self._code(body)
             if not valid_code(code):
-                return self._json(400, {"error": "ungueltiger Lobby-Code"})
+                return self._json(400, {"error": "invalid lobby code"})
             payload = body.get("payload")
             if not isinstance(payload, dict):
-                return self._json(400, {"error": "payload muss ein Objekt sein"})
+                return self._json(400, {"error": "payload must be an object"})
             if payload.get("kind") == "chat":
-                # Eine Chatzeile bleibt im Speicher stehen, ein Spielstand nicht.
-                # Darum wird hier neu gebaut statt durchgereicht: nur die drei
-                # Felder, beide gekuerzt, und die Zeit vom Server - die Uhr des
-                # Absenders geht sonst irgendwann falsch oder gar nicht.
+                # A chat line stays in memory, a game state does not. So it is
+                # rebuilt here instead of passed through: only the three
+                # fields, both trimmed, and the time from the server - the
+                # sender's clock will otherwise be wrong or missing at some point.
                 text = str(payload.get("text") or "").strip()[:MAX_CHAT_TEXT]
                 if not text:
-                    return self._json(400, {"error": "leere Nachricht"})
+                    return self._json(400, {"error": "empty message"})
                 payload = {"kind": "chat", "text": text,
                            "name": str(payload.get("name") or "")[:MAX_CHAT_NAME],
                            "i": 1 if payload.get("i") == 1 else 0,
@@ -516,21 +516,21 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 n, seq = lobbies.send(code, {"from": who, "payload": payload})
             except RoomsFull:
-                return self._json(503, {"error": "Server ist ausgelastet"})
+                return self._json(503, {"error": "server is busy"})
             return self._json(200, {"ok": True, "peers": n, "seq": seq})
 
         if path == "/api/cmd":
             code = self._code(body)
             cmd = str(body.get("cmd") or "").strip()
             if not valid_code(code):
-                return self._json(400, {"error": "ungueltiger Code"})
+                return self._json(400, {"error": "invalid Agent ID"})
             if cmd not in COMMANDS:
-                return self._json(400, {"error": "unbekannter Befehl"})
+                return self._json(400, {"error": "unknown command"})
             if not rooms.command(code, cmd):
-                return self._json(409, {"error": "kein Agent zu diesem Code"})
+                return self._json(409, {"error": "no agent for this Agent ID"})
             return self._json(200, {"ok": True})
 
-        self._json(404, {"error": "unbekannt"})
+        self._json(404, {"error": "unknown"})
 
     # --- GET ------------------------------------------------------------
     def do_GET(self):
@@ -542,33 +542,33 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/lobby/stream":
             code = str((parse_qs(u.query).get("code") or [""])[0]).strip().upper()
             if not valid_code(code):
-                return self._json(400, {"error": "ungueltiger Lobby-Code"})
+                return self._json(400, {"error": "invalid lobby code"})
             return self._lobby_stream(code)
         if u.path.startswith("/download/"):
             return self._download(u.path[len("/download/"):])
         if u.path.endswith(".js") and ".." not in u.path:
-            # Ohne fuehrenden Schraegstrich, damit es unter STATIC bleibt.
+            # Without the leading slash, so it stays under STATIC.
             if self._js(u.path.lstrip("/")):
                 return
         if u.path in ("/api/state", "/api/stream"):
             code = str((parse_qs(u.query).get("code") or [""])[0]).strip().upper()
             if not valid_code(code):
-                return self._json(400, {"error": "ungueltiger Code"})
+                return self._json(400, {"error": "invalid Agent ID"})
             if u.path == "/api/state":
                 return self._json(200, rooms.snapshot(code))
             return self._stream(code)
         super().do_GET()
 
-    # "from './x.js'" bzw. "from '../x.js'" in einer JS-Datei.
+    # "from './x.js'" or "from '../x.js'" in a JS file.
     JS_IMPORT = re.compile(r'(from\s+["\'])(\.{1,2}/[^"\']+\.js)(["\'])')
 
     def _js(self, rel):
-        """JS ausliefern und an jeden Import die Dateizeit des Ziels haengen.
+        """Serve JS and append the target's file time to every import.
 
-        index.html bekommt diese Behandlung schon lange; die Module untereinander
-        aber nicht - und genau daran ist ein Proxy haengengeblieben, der die alte
-        core/players.js weiter auslieferte, waehrend index.html neu war. Mit der
-        Zeit in der Adresse ist jede geaenderte Datei eine neue Adresse."""
+        index.html has had this treatment for a long time; the modules among
+        themselves had not - and that is exactly where a proxy got stuck,
+        serving the old core/players.js while index.html was new. With the
+        time in the URL, every changed file is a new URL."""
         full = os.path.join(STATIC, rel)
         try:
             src = open(full, encoding="utf-8").read()
@@ -592,9 +592,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
         return True
 
-    # Die Dateien, die ein Spieler fuer den Agenten braucht. Sie liegen neben
-    # server.py und nicht unter static/ - darum diese ausdrueckliche Liste statt
-    # eines Verzeichnisses: was hier nicht steht, wird nicht ausgeliefert.
+    # The files a player needs for the agent. They live next to server.py,
+    # not under static/ - hence this explicit list instead of a directory:
+    # anything not listed here is not served.
     DOWNLOADS = {
         "agent.py": "text/x-python",
         "board.py": "text/x-python",
@@ -604,18 +604,18 @@ class Handler(SimpleHTTPRequestHandler):
         "start-agent-python.cmd": "text/plain",
         "start-agent.command": "text/plain",
         "start-agent-shell.command": "text/plain",
-        # Wird nicht mitgeliefert, sondern auf dem Server gebaut:
-        # sh tools/build-windows-paket.sh
+        # Not shipped in the repo, but built on the server:
+        # sh tools/build-windows-package.sh
         "darts-minigames-agent-windows.zip": "application/zip",
     }
 
     def public_origin(self):
-        """Unter welcher Adresse sieht der Besucher diese Seite?
+        """Under which address does the visitor see this site?
 
-        Hinter dem Proxy steht im Host-Kopf die echte Domain und der Weg dorthin
-        ist https; direkt aufgerufen steht dort ein Name mit Port und es ist http.
-        Beides erkennt man am Port - ein X-Forwarded-Proto vom eigenen Proxy
-        zaehlt vor dieser Faustregel, ein fremder Kopf nicht."""
+        Behind the proxy the Host header holds the real domain and the way
+        there is https; called directly it holds a name with a port and it is
+        http. The port tells the two apart - an X-Forwarded-Proto from our own
+        proxy takes precedence over this rule of thumb, a foreign header does not."""
         host = (self.headers.get("Host") or "").strip()
         if not host:
             return PLACEHOLDER_ORIGIN
@@ -627,29 +627,30 @@ class Handler(SimpleHTTPRequestHandler):
         return "%s://%s" % (proto, host)
 
     def _download(self, name):
-        """Agenten-Dateien zum Herunterladen anbieten.
+        """Offer the agent files for download.
 
-        Ohne das muesste jeder Mitspieler die Dateien irgendwo anders herbekommen
-        - und die Anleitung koennte nicht sagen, woher. Der Browser soll sie
-        speichern statt anzuzeigen, deshalb Content-Disposition."""
+        Without this every other player would have to get the files from
+        somewhere else - and the instructions could not say where from. The
+        browser should save them rather than display them, hence
+        Content-Disposition."""
         ctype = self.DOWNLOADS.get(name)
         if not ctype:
-            return self.send_error(404, "unbekannte Datei")
+            return self.send_error(404, "unknown file")
         try:
             with open(os.path.join(AGENT, name), "rb") as f:
                 body = f.read()
         except OSError:
-            return self.send_error(404, "Datei fehlt")
-        # Vorgabe-Adresse gegen die echte tauschen. Betrifft die Zeile in den
-        # Agenten und jedes Beispiel in der Anleitung - aber nur bei Text:
-        # in einer gepackten Datei waere das Suchen-und-Ersetzen kein Ersetzen,
-        # sondern Zerstoeren. Das Windows-Paket traegt seine Adresse deshalb
-        # schon beim Bauen (tools/build-windows-paket.sh).
+            return self.send_error(404, "file missing")
+        # Swap the default address for the real one. This affects the line in
+        # the agents and every example in the instructions - but only in text:
+        # in a compressed file search-and-replace would not replace, it would
+        # destroy. That is why the Windows package gets its address at build
+        # time (tools/build-windows-package.sh).
         origin = self.public_origin()
         if ctype.startswith("text/") and origin != PLACEHOLDER_ORIGIN:
             body = body.replace(PLACEHOLDER_ORIGIN.encode(), origin.encode())
         self.send_response(200)
-        # Zeichensatz nur an Text - an einem ZIP waere die Angabe sinnlos.
+        # Charset only on text - on a ZIP it would be meaningless.
         self.send_header("Content-Type",
                          ctype + "; charset=utf-8" if ctype.startswith("text/") else ctype)
         self.send_header("Content-Disposition", 'attachment; filename="%s"' % name)
@@ -659,8 +660,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def _index(self):
-        """index.html ausliefern und an jede js/css-Referenz die Dateizeit haengen,
-        damit der Browser nach einer Aenderung garantiert neu laedt."""
+        """Serve index.html and append the file time to every js/css reference,
+        so the browser is sure to reload after a change."""
         p = os.path.join(STATIC, "index.html")
         html = open(p, encoding="utf-8").read()
 
@@ -684,11 +685,11 @@ class Handler(SimpleHTTPRequestHandler):
     def _stream(self, code):
         q = rooms.subscribe(code)
         if q is None:
-            return self._json(503, {"error": "zu viele offene Stroeme"})
+            return self._json(503, {"error": "too many open streams"})
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
-        self.send_header("X-Accel-Buffering", "no")    # nginx: diesen Strom nicht puffern
+        self.send_header("X-Accel-Buffering", "no")    # nginx: don't buffer this stream
         self.send_header("Connection", "close")
         self.end_headers()
         try:
@@ -697,8 +698,8 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     self._sse(q.get(timeout=10))
                 except queue.Empty:
-                    # Nichts vom Agenten: Verbindung offen halten und den Browser
-                    # wissen lassen, ob der Agent noch meldet.
+                    # Nothing from the agent: keep the connection open and let
+                    # the browser know whether the agent is still reporting.
                     snap = rooms.snapshot(code)
                     if not snap["agent"]:
                         self._sse(snap)
@@ -711,11 +712,11 @@ class Handler(SimpleHTTPRequestHandler):
             rooms.unsubscribe(code, q)
 
     def _lobby_stream(self, code):
-        """SSE fuer eine Lobby. Der letzte Stand geht sofort raus, damit ein
-        beitretender Browser nicht auf den naechsten Wurf warten muss."""
+        """SSE for a lobby. The last state goes out straight away, so a
+        joining browser does not have to wait for the next dart."""
         q, last, chat = lobbies.subscribe(code)
         if q is None:
-            return self._json(503, {"error": "Lobby voll oder Server ausgelastet"})
+            return self._json(503, {"error": "lobby full or server busy"})
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
@@ -724,16 +725,16 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         try:
             self._sse({"hello": True, "code": code, "peers": lobbies.peers(code)})
-            # Nachliefern, was die Lobby aufgehoben hat. replay=True sagt dem
-            # Browser: das ist Vergangenheit - eigene Nachrichten darf er hier
-            # also annehmen (nach einem F5 kennt er sie nicht mehr), und was er
-            # an der laufenden Nummer schon gesehen hat, wirft er weg.
+            # Replay what the lobby has kept. replay=True tells the browser:
+            # this is the past - so it may accept its own messages here (after
+            # an F5 it no longer knows them), and whatever it has already seen
+            # by sequence number it discards.
             #
-            # Nach der laufenden Nummer sortiert, und das ist keine Kosmetik:
-            # der Browser wirft weg, was nicht groesser ist als die hoechste
-            # Nummer, die er schon gesehen hat. Kaeme der Chat zuerst - er ist ja
-            # meist juenger als der letzte Wurf -, fiele der Spielstand hinten
-            # runter und die Partie waere nach dem Neuladen verschwunden.
+            # Sorted by sequence number, and that is not cosmetic: the browser
+            # discards anything not greater than the highest number it has
+            # already seen. If the chat came first - it is usually newer than
+            # the last dart - the game state would fall off the end and the
+            # match would be gone after the reload.
             for m in sorted(chat + ([last] if last else []), key=lambda m: m["seq"]):
                 self._sse(dict(m, replay=True))
             lobbies.announce(code)
@@ -741,12 +742,12 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     self._sse(q.get(timeout=4))
                 except queue.Empty:
-                    # Der Klopfer haelt nicht nur die Verbindung offen, er ist
-                    # auch die einzige Stelle, an der ein Strom merkt, dass sein
-                    # Browser weg ist - vorher schreibt hier niemand. Bis dahin
-                    # zaehlt er als anwesend und belegt einen der
-                    # MAX_SUBS_PER_ROOM Plaetze. Darum kurz: wer mehrfach
-                    # hintereinander neu laedt, soll sich nicht selbst aussperren.
+                    # The ping does not just keep the connection open, it is
+                    # also the only place where a stream notices that its
+                    # browser is gone - nothing writes here before that. Until
+                    # then it counts as present and takes one of the
+                    # MAX_SUBS_PER_ROOM slots. Hence short: someone reloading
+                    # several times in a row should not lock themselves out.
                     self.wfile.write(b": ping\n\n")
                     self.wfile.flush()
         except Exception:
@@ -761,8 +762,8 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 class Server(ThreadingHTTPServer):
-    # Der Standard von 5 ist fuer einen oeffentlich erreichbaren Dienst zu klein:
-    # schon eine Handvoll gleichzeitiger Verbindungen laesst den Rest abprallen.
+    # The default of 5 is too small for a publicly reachable service: even a
+    # handful of simultaneous connections makes the rest bounce off.
     request_queue_size = 128
     daemon_threads = True
     allow_reuse_address = True
@@ -770,9 +771,9 @@ class Server(ThreadingHTTPServer):
 
 if __name__ == "__main__":
     bind = os.environ.get("BIND", "0.0.0.0")
-    print("Darts Minigames laeuft auf http://%s:%d" % (bind, PORT))
+    print("Darts Minigames running on http://%s:%d" % (bind, PORT))
     if TRUSTED_PROXIES != {"127.0.0.1"}:
-        print("vertraute Proxys: %s" % ", ".join(sorted(TRUSTED_PROXIES)))
+        print("trusted proxies: %s" % ", ".join(sorted(TRUSTED_PROXIES)))
     try:
         Server((bind, PORT), Handler).serve_forever()
     except KeyboardInterrupt:

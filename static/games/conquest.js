@@ -1,33 +1,33 @@
-/* Eroberung – Territorium-Duell.
-   Jeder Punkt der Scheibe gehoert dem Spieler, dessen naechstliegender Pfeil dort
-   steckt (Voronoi-Aufteilung). Ein Pfeil dicht neben einen gegnerischen schneidet
-   diesem sein Gebiet ab; am Ende gewinnt der groessere Anteil. */
+/* Conquest – territory duel.
+   Every point on the board belongs to the player whose dart is closest to it
+   (Voronoi partition). A dart right next to an opponent's cuts off that dart's
+   territory; at the end the larger share wins. */
 import { areaGame } from "../core/area.js";
 import { svg } from "../core/dom.js";
 import { GAME, PLAYERS } from "../config.js";
 
-const C = GAME.erobern;
-/* Spielerfarben als [r,g,b] – bei jedem Bild frisch gelesen, damit eine in den
-   Einstellungen geaenderte Farbe sofort auf der Karte landet. */
+const C = GAME.conquest;
+/* Player colours as [r,g,b] – read fresh for every frame so that a colour
+   changed in the settings shows up on the map straight away. */
 const rgbOf = () => PLAYERS.colors.map((h) =>
   [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
 
 export default areaGame({
-  id: "erobern",
-  title: "Eroberung",
+  id: "conquest",
+  title: "Conquest",
   icon: "claim",
   group: "mini",
-  blurb: "Jeder Punkt der Scheibe gehört dem nächsten Pfeil – wer mehr Gebiet hält, gewinnt.",
+  blurb: "Every point on the board belongs to the nearest dart – whoever holds more territory wins.",
   roundOptions: [2, 3, 4],
   roundsDef: C.rounds,
-  winVerb: "erobert die Scheibe",
+  winVerb: "conquers the board",
   rules: [
-    "Ausbullen entscheidet, wer beginnt. Gespielt werden 2–4 Runden je Spieler.",
-    "Die ganze Scheibe ist immer aufgeteilt: Jeder Punkt gehört dem Spieler, dessen Pfeil ihm am nächsten steckt.",
-    "Nach jedem Wurf wird die Karte neu berechnet – ein Pfeil dicht neben einen gegnerischen schneidet diesem sein Gebiet ab.",
-    "Eigene Pfeile nehmen sich gegenseitig Gebiet weg: verteilen lohnt sich, Häufeln nicht.",
-    "Ein Pfeil neben die Scheibe erobert nichts.",
-    "Wer am Ende mehr Gebiet hält, gewinnt.",
+    "A bull-off decides who throws first. Each player plays 2–4 rounds.",
+    "The whole board is always divided up: every point belongs to the player whose dart is closest to it.",
+    "The map is recalculated after every dart – a dart right next to an opponent's cuts off its territory.",
+    "Your own darts take territory from each other: spreading out pays, grouping does not.",
+    "A dart off the board conquers nothing.",
+    "Whoever holds more territory at the end wins.",
   ],
 
   init() {
@@ -37,17 +37,17 @@ export default areaGame({
     this.img = svg("image", { x: -1, y: -1, width: 2, height: 2, opacity: C.opacity });
   },
 
-  /* Gebiete berechnen: fuer jedes Pixel den naechstliegenden Pfeil suchen.
-     Bei <= 30 Pfeilen ist die direkte Suche schnell genug und bleibt nachvollziehbar. */
+  /* Work out the territories: find the nearest dart for every pixel.
+     With <= 30 darts a direct search is fast enough and easy to follow. */
   map(darts) {
     const n = C.px, s = n / 2;
     const own = new Int8Array(n * n).fill(-1);
     let a = 0, b = 0, total = 0;
     for (let y = 0; y < n; y++) {
-      const py = -(y - s + 0.5) / s;                 // Pixel -> Board-Koordinate
+      const py = -(y - s + 0.5) / s;                 // pixel -> board coordinate
       for (let x = 0; x < n; x++) {
         const px = (x - s + 0.5) / s;
-        if (px * px + py * py > 1) continue;         // ausserhalb der Scheibe
+        if (px * px + py * py > 1) continue;         // outside the board
         total++;
         let best = Infinity, who = -1;
         for (let i = 0; i < darts.length; i++) {
@@ -64,7 +64,7 @@ export default areaGame({
 
   count(darts) { return this.map(darts).area; },
 
-  /* Karte als Bild ueber der Scheibe. */
+  /* The map as an image over the board. */
   paint(layer) {
     const m = this.map(this.live());
     const rgb = rgbOf();
@@ -78,7 +78,7 @@ export default areaGame({
     this.img.setAttribute("href", this.cv.toDataURL());
     layer.appendChild(this.img);
 
-    // schon gesetzte Pfeile klein markieren
+    // mark darts already thrown with a small dot
     this.g.darts.forEach((d) => layer.appendChild(svg("circle", {
       cx: d.x, cy: -d.y, r: 0.018, fill: "#12141a", stroke: this.col(d.p), "stroke-width": 0.012,
     })));

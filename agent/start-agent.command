@@ -1,22 +1,22 @@
 #!/bin/sh
-#  Darts-Minigames-Agent starten - zum Doppelklicken unter macOS.
+#  Start the Darts Minigames agent - double-click it on macOS.
 #
-#  Die Endung .command sorgt dafuer, dass der Finder ein Terminal oeffnet und
-#  das Skript darin ausfuehrt. Einmal noetig, damit das geht:
+#  The .command extension makes the Finder open a Terminal and run the script
+#  in it. Needed once for that to work:
 #
 #      chmod +x start-agent.command
 #
-#  Beim ersten Start meldet sich die Gatekeeper-Warnung ("stammt nicht aus dem
-#  App Store"). Rechtsklick auf die Datei -> Oeffnen, dann einmal bestaetigen.
+#  On first start the Gatekeeper warning appears ("not from the App Store").
+#  Right-click the file -> Open, then confirm once.
 #
-#  Diese Datei muss neben agent.py und board.py liegen.
+#  This file must sit next to agent.py and board.py.
 
 cd "$(dirname "$0")" || exit 1
 
 if [ ! -f agent.py ] || [ ! -f board.py ]; then
     echo
-    echo "  agent.py oder board.py fehlt - beide muessen neben dieser Datei liegen."
-    echo "  Herunterladen:"
+    echo "  agent.py or board.py is missing - both must sit next to this file."
+    echo "  Download:"
     echo "    https://darts.example.org/download/agent.py"
     echo "    https://darts.example.org/download/board.py"
     echo
@@ -26,18 +26,18 @@ fi
 
 if ! command -v python3 >/dev/null 2>&1; then
     echo
-    echo "  python3 ist nicht da. Unter macOS kommt es mit den Entwicklerwerkzeugen:"
+    echo "  python3 is not available. On macOS it comes with the developer tools:"
     echo "    xcode-select --install"
     echo
     read -r _ 2>/dev/null
     exit 1
 fi
 
-#  Die Adresse der Webseite steht schon in agent.py - sie wird beim
-#  Herunterladen dort eingetragen. Fehlt hier nur noch das Board.
+#  The website's address is already in agent.py - it is filled in there on
+#  download. All that is missing here is the board.
 #
-#  Wer nicht bei jedem Start antworten will, traegt seine Board-Adresse
-#  zwischen die Anfuehrungszeichen ein, z. B.:  BOARD="192.168.0.10"
+#  If you don't want to answer on every start, put your board address
+#  between the quotes, e.g.:  BOARD="192.168.0.10"
 BOARD=""
 
 set --
@@ -46,5 +46,5 @@ set --
 python3 agent.py "$@"
 
 echo
-echo "  Der Agent wurde beendet. Fenster kann zu."
+echo "  The agent has stopped. You can close this window."
 read -r _ 2>/dev/null

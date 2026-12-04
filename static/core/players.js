@@ -1,26 +1,25 @@
-/* Das Lobby-Fenster: Spielernamen und das Online-Spiel.
+/* The lobby window: player names and the online game.
 
-   Erreichbar ueber den Knopf "Lobby" in der Navileiste. Gespeichert wird je
-   Spieler unter "name0"/"name1" im Browser – wer nichts eintraegt, heisst wie
-   in config.js (PLAYERS.names).
+   Reached via the "Lobby" button in the nav bar. Each player's name is stored
+   under "name0"/"name1" in the browser – anyone who enters nothing is called
+   what config.js says (PLAYERS.names).
 
-   ------------------------------------------------------------- Der Aufbau --
-   Das Fenster folgt der Frage, die am Anfang steht: zu zweit hier oder online
-   gegeneinander? Zwei Kacheln, und erst danach das, was der gewaehlte Weg
-   braucht. Frueher steckte diese Entscheidung als Auswahlliste in der Zeile von
-   Spieler B, und ein Knopf "Speichern" eroeffnete nebenbei die Lobby – man
-   musste das Fenster kennen, um es zu bedienen.
+   ------------------------------------------------------------- The layout --
+   The window follows the question that comes first: two players here, or online
+   against each other? Two tiles, and only after that what the chosen way
+   needs. This decision used to be a dropdown in Player B's row, and a "Save"
+   button opened the lobby on the side – you had to know the window to use it.
 
-   Jetzt tut jeder Knopf genau eine Sache: "Lobby eroeffnen" eroeffnet,
-   "Beitreten" tritt bei, "Fertig" schliesst nur das Fenster. Die Namen werden
-   im Tippen gespeichert, nicht erst beim Schliessen.
+   Now every button does exactly one thing: "Open lobby" opens,
+   "Join" joins, "Done" only closes the window. Names are saved as you type,
+   not only on closing.
 
-   --------------------------------------------------------- Namen und Rollen --
-   Online zaehlt nur der eigene Name. Man traegt ihn in sein eigenes Feld ein
-   (Gastgeber = Spieler A, wer beitritt = Spieler B), und wie der andere heisst,
-   sagt dessen Seite mit jedem Spielstand. Vorher wurden beide Namen von beiden
-   Seiten ueberschrieben – wer als Gast etwas eintippte, sah es beim naechsten
-   Wurf des Gastgebers wieder verschwinden. */
+   ------------------------------------------------------- Names and roles --
+   Online only your own name counts. You enter it in your own field
+   (host = Player A, whoever joins = Player B), and the other side reports
+   its own name with every game state. Before, both names were overwritten
+   by both sides – anything a guest typed vanished again with the host's
+   next throw. */
 import { PLAYERS } from "../config.js";
 import { $ } from "./dom.js";
 import * as lobby from "./lobby.js";
@@ -33,32 +32,32 @@ function load(p) {
 }
 function store(p, v) {
   try { if (v) localStorage.setItem(KEY(p), v); else localStorage.removeItem(KEY(p)); }
-  catch (e) { /* voll / privater Modus */ }
+  catch (e) { /* full / private mode */ }
 }
 
 const names = SLOTS.map(load);
 
-/* Der eigene Name fuer Online-Partien – bewusst neben den beiden Plaetzen und
-   nicht in einem von ihnen. Welcher Platz einem gehoert, haengt ja daran, ob
-   man eroeffnet oder beitritt; wuerde der eingetippte Name in den Platz
-   geschrieben, machte ein Beitreten aus "Spieler B" den eigenen Namen und der
-   Name des Mitspielers vom letzten Abend waere weg. */
+/* Your own name for online games – deliberately next to the two slots and
+   not in one of them. Which slot is yours depends on whether you open or
+   join; if the typed name were written into the slot, joining would turn
+   "Player B" into your own name, and last night's opponent's name would be
+   gone. */
 const ONLINE_KEY = "nameOnline";
 let ownName = (() => {
   try { return (localStorage.getItem(ONLINE_KEY) || "").trim(); } catch (e) { return ""; }
 })();
 let changed = null;
-let pick = "local";        // welche Kachel gewaehlt ist: "local" | "online"
+let pick = "local";        // which tile is chosen: "local" | "online"
 
-/* Von der Gegenseite uebernommene Namen. */
+/* Names taken over from the other side. */
 let remote = null;
 export function setRemoteNames(list) {
   remote = Array.isArray(list) && list.length === 2 ? list.slice() : null;
 }
 
-/* Der Name eines Spielers – der Rueckfall steht in config.js.
-   Online gilt fuer den eigenen Platz immer der eigene Eintrag; nur den Namen
-   des anderen holt man sich von drueben. */
+/* A player's name – the fallback is in config.js.
+   Online, your own slot always uses your own entry; only the other
+   player's name comes from across. */
 export function playerName(p) {
   if (lobby.isOnline() && p === lobby.myIndex()) {
     return ownName || names[0] || PLAYERS.names[p];
@@ -67,25 +66,25 @@ export function playerName(p) {
   return names[p] || PLAYERS.names[p];
 }
 
-/* Sich beim Mitspieler vorstellen. Der Spielstand bringt beide Namen mit, aber
-   der kommt erst mit dem ersten Wurf – bis dahin stuende auf der Spielerkarte
-   der Name, den man selbst irgendwann einmal fuer Platz B eingetippt hat. Diese
-   Meldung hebt der Server nicht auf; sie geht neu raus, wenn beide da sind oder
-   man seinen Namen aendert.
+/* Introduce yourself to the other player. The game state carries both names,
+   but it only comes with the first throw – until then the player card would
+   show whatever name you once typed for slot B yourself. The server does not
+   keep this message; it goes out again when both are there or when you change
+   your name.
 
-   Wichtig ist der **Gegengruss**: wer eine Vorstellung bekommt, stellt sich
-   selbst vor. Ohne den bliebe ein neu geladener Browser namenlos, denn die
-   andere Seite merkt von dem Neuladen unter Umstaenden gar nichts – der alte,
-   tote Strom zaehlt noch ein paar Sekunden mit, der Zaehler faellt also nie
-   unter zwei und "beide sind da" wechselt nicht. `reply` beendet den Austausch
-   nach genau einem Hin und Her. */
+   The key is the **return greeting**: whoever receives an introduction
+   introduces themselves. Without it a reloaded browser would stay nameless,
+   because the other side may not notice the reload at all – the old, dead
+   stream still counts for a few seconds, so the counter never drops below
+   two and "both are there" never changes. `reply` ends the exchange after
+   exactly one round trip. */
 function sayWho(reply) {
   const snap = lobby.snapshot();
   if (!snap.together) return;
   lobby.sendNow({ kind: "who", i: snap.index, name: playerName(snap.index), reply: !!reply });
 }
 
-/* Beim Tippen im Namensfeld nicht je Buchstabe melden. */
+/* Do not report every letter while typing in the name field. */
 let whoTimer = null;
 function sayWhoSoon() {
   clearTimeout(whoTimer);
@@ -103,9 +102,9 @@ lobby.onMessage((msg) => {
   if (!msg.reply) sayWho(true);
 });
 
-/* Einen einzelnen Namen von drueben merken. Der Spielstand bringt beide Namen
-   mit, aber der kommt erst mit dem ersten Wurf – eine Chatzeile ist oft frueher
-   da, und bis dahin stuende auf der Spielerkarte "Spieler B". */
+/* Remember a single name from across. The game state carries both names,
+   but it only comes with the first throw – a chat line is often there
+   earlier, and until then the player card would say "Player B". */
 export function notePeerName(p, name) {
   const n = String(name || "").trim();
   if (!n || (lobby.isOnline() && p === lobby.myIndex())) return;
@@ -116,8 +115,8 @@ export function notePeerName(p, name) {
   if (changed) changed();
 }
 
-/* Namen, die diese Seite meldet: der eigene aus dem eigenen Feld, der andere
-   so, wie er zuletzt von drueben kam. */
+/* Names this side reports: your own from your own field, the other one
+   as it last came from across. */
 export function nameList() { return [playerName(0), playerName(1)]; }
 
 function setName(p, v) {
@@ -131,14 +130,14 @@ function setOwnName(v) {
   try {
     if (ownName) localStorage.setItem(ONLINE_KEY, ownName);
     else localStorage.removeItem(ONLINE_KEY);
-  } catch (e) { /* voll / privater Modus */ }
+  } catch (e) { /* full / private mode */ }
   if (changed) changed();
-  sayWhoSoon();           // Umbenennen soll beim Mitspieler ankommen
+  sayWhoSoon();           // a rename should reach the other player
 }
 
-/* ---------- Anzeige ---------- */
+/* ---------- Display ---------- */
 
-/* Fenster oeffnen, Felder auf den aktuellen Stand stellen. */
+/* Open the window, set the fields to the current state. */
 export function openNames() {
   pick = lobby.isOnline() ? "online" : pick;
   render();
@@ -147,9 +146,9 @@ export function openNames() {
   if (first) { first.focus(); first.select(); }
 }
 
-/* Alles, was das Fenster zeigt, folgt aus zwei Dingen: der gewaehlten Kachel
-   und dem Zustand der Lobby. Darum eine einzige Funktion statt verstreuter
-   Umschalterei – sie laeuft auch bei jeder Meldung der Lobby. */
+/* Everything the window shows follows from two things: the chosen tile
+   and the state of the lobby. Hence one single function instead of scattered
+   toggling – it also runs on every lobby update. */
 function render() {
   const snap = lobby.snapshot();
   const online = snap.mode !== "off" ? true : pick === "online";
@@ -158,8 +157,8 @@ function render() {
 
   document.querySelectorAll("#modePick .pickOpt").forEach((b) => {
     b.classList.toggle("on", (b.dataset.kind === "online") === online);
-    // Solange eine Lobby laeuft, wird die Wahl nicht nebenbei umgeworfen –
-    // dafuer gibt es "Lobby verlassen".
+    // While a lobby is running the choice is not overturned in passing –
+    // that is what "Leave lobby" is for.
     b.disabled = live;
   });
 
@@ -171,8 +170,8 @@ function render() {
 
   SLOTS.forEach((p) => { const el = $(KEY(p)); if (el) el.value = names[p]; });
 
-  // Das Feld gehoert dem eigenen Namen; die Farbe daneben zeigt, welcher Platz
-  // einem gerade gehoert – als Gast ist man Spieler B.
+  // The field belongs to your own name; the colour next to it shows which slot
+  // is yours right now – as the guest you are Player B.
   $("nameMe").value = ownName || names[0];
   $("nameMe").placeholder = PLAYERS.names[mine];
   $("whoMe").className = "who p" + mine;
@@ -183,17 +182,17 @@ function render() {
     $("lobbyDot").className = "dot " + (snap.together ? "ok" : "busy");
     $("lobbyState").textContent = snap.together
       ? (snap.mode === "host"
-          ? "Mitspieler ist da – du bist Spieler A und wählst das Spiel."
-          : "Verbunden – du bist Spieler B. Der Gastgeber wählt das Spiel.")
+          ? "Your opponent is here – you are Player A and choose the game."
+          : "Connected – you are Player B. The host chooses the game.")
       : (snap.mode === "host"
-          ? "Warte auf den Mitspieler. Gib ihm den Code oder den Link."
-          : "Warte auf den Gastgeber zum Code " + snap.code + " …");
+          ? "Waiting for your opponent. Give them the code or the link."
+          : "Waiting for the host of code " + snap.code + " …");
   }
 }
 
 lobby.onLobby(render);
 
-/* ---------- Bedienung ---------- */
+/* ---------- Controls ---------- */
 
 function say(text) {
   const el = $("joinState");
@@ -225,7 +224,7 @@ export function initNames(onChange) {
 
   const doJoin = () => {
     const code = $("joinCode").value;
-    if (!lobby.validCode(code)) return say("Der Code braucht 6 bis 16 Zeichen – nur Buchstaben und Ziffern.");
+    if (!lobby.validCode(code)) return say("The code needs 6 to 16 characters – letters and digits only.");
     setOwnName($("nameMe").value);
     say("");
     try { lobby.join(code); } catch (e) { say(e.message); }
@@ -234,13 +233,13 @@ export function initNames(onChange) {
   $("joinCode").onkeydown = (ev) => { if (ev.key === "Enter") doJoin(); };
 
   const flash = (btn, text) => {
-    const alt = btn.textContent;
+    const prev = btn.textContent;
     btn.textContent = text;
-    setTimeout(() => (btn.textContent = alt), 1600);
+    setTimeout(() => (btn.textContent = prev), 1600);
   };
   const copy = async (btn, text) => {
-    try { await navigator.clipboard.writeText(text); flash(btn, "Kopiert ✓"); }
-    catch (e) { flash(btn, text); }      // kein Zugriff: dann steht er wenigstens da
+    try { await navigator.clipboard.writeText(text); flash(btn, "Copied ✓"); }
+    catch (e) { flash(btn, text); }      // no access: then at least it is shown
   };
   $("lobbyCopy").onclick = () => copy($("lobbyCopy"), lobby.snapshot().code);
   $("lobbyLink").onclick = () => copy($("lobbyLink"), inviteUrl(lobby.snapshot().code));
@@ -257,15 +256,15 @@ export function initNames(onChange) {
   $("namesSave").onclick = () => $("players").classList.remove("show");
 
   render();
-  // Beim allerersten Besuch einmal oeffnen, damit die Namen stehen, bevor
-  // gespielt wird. Wer schon einmal da war – oder gerade in eine laufende Lobby
-  // zurueckkehrt – bekommt das Fenster nicht mehr vor die Nase gesetzt; genau
-  // das war nach einem F5 mitten im Spiel besonders laestig.
+  // Open once on the very first visit, so the names are set before anyone
+  // plays. Anyone who has been here before – or is just returning to a running
+  // lobby – no longer gets the window pushed in their face; that was
+  // especially annoying after an F5 in the middle of a game.
   if (!names.some(Boolean) && !lobby.isOnline()) openNames();
 }
 
-/* Der Einladungslink ist der bequemste Weg: wer ihn oeffnet, ist drin, ohne
-   etwas abzutippen. main.js liest den Parameter beim Laden aus. */
+/* The invite link is the easiest way: whoever opens it is in, without
+   typing anything. main.js reads the parameter on load. */
 export function inviteUrl(code) {
   const u = new URL(window.location.href);
   u.search = "?lobby=" + encodeURIComponent(code);

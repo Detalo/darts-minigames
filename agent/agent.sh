@@ -1,44 +1,44 @@
 #!/bin/sh
-#  Darts-Minigames-Agent mit Bordmitteln - fuer macOS und Linux ohne Python.
+#  Darts Minigames agent using built-in tools - for macOS and Linux without Python.
 #
-#  Laeuft im Heimnetz neben dem Board, fragt dessen Zustand ab und meldet ihn
-#  ausgehend an Darts Minigames. Nach aussen wird kein Port geoeffnet und kein
-#  Zertifikat gebraucht - die Verbindung geht immer von hier los.
+#  Runs on the home network next to the board, polls its state and reports it
+#  outbound to Darts Minigames. No port is opened to the outside and no
+#  certificate is needed - the connection always starts from here.
 #
-#  Befehle aus dem Browser (start/stop/reset) kommen als Antwort auf die eigene
-#  Meldung zurueck und werden dann lokal ans Board geschickt.
+#  Commands from the browser (start/stop/reset) come back as the reply to its
+#  own report and are then sent to the board locally.
 #
 #      sh agent.sh --board 192.168.0.10
 #
-#  Ohne --board fragt er danach. Die Adresse der Webseite steht unten in SERVER
-#  und wird beim Herunterladen von der Seite selbst eingetragen.
+#  Without --board it asks for it. The website's address is in SERVER below
+#  and is filled in by the site itself on download.
 #
 #  ---------------------------------------------------------------------------
-#  Warum das ohne JSON-Werkzeug auskommt: der Zustand des Boards wird gar nicht
-#  ausgewertet, sondern unveraendert durchgereicht - die Antwort des Boards
-#  wandert als Ganzes in das Feld "state". Auszulesen ist nur die Antwort von
-#  Darts Minigames, und die ist so klein und so fest geformt, dass sed genuegt.
-#  Deshalb braucht dieses Skript kein jq und kein python.
+#  Why this works without a JSON tool: the board's state is not parsed at all
+#  but passed through unchanged - the board's reply goes as a whole into the
+#  "state" field. Only the reply from Darts Minigames has to be read, and it
+#  is so small and so fixed in shape that sed is enough.
+#  That is why this script needs neither jq nor python.
 #
-#  Gebraucht werden: eine POSIX-Shell und curl (oder wget). Beides ist auf
-#  macOS bzw. jeder Linux-Installation vorhanden. Getestet mit dash und bash.
+#  Required: a POSIX shell and curl (or wget). Both ship with macOS and every
+#  Linux installation. Tested with dash and bash.
 #  ---------------------------------------------------------------------------
 
-# Adresse der Webseite. Laedt man dieses Skript dort herunter, traegt der Server
-# hier die Adresse ein, unter der er gerade erreicht wurde - eintragen muss man
-# also nur noch sein eigenes Board. Mit --server laesst sie sich uebergehen.
+# The website's address. If you download this script from there, the server
+# fills in the address it was just reached under - so all you have to enter is
+# your own board. --server overrides it.
 SERVER="https://darts.example.org"
 
 BOARD=""
 CODE=""
-INTERVAL="0.25"      # Takt, in dem das Board gefragt wird
-IDLE="5"             # Takt, solange niemand zusieht
+INTERVAL="0.25"      # how often the board is polled
+IDLE="5"             # interval while nobody is watching
 
-ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'      # ohne I/O/0/1, die verliest man
-ORDNER=$(dirname "$0")
-CODE_FILE="$ORDNER/.darts-minigames-code"
+ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'      # without I/O/0/1, easily misread
+SCRIPT_DIR=$(dirname "$0")
+CODE_FILE="$SCRIPT_DIR/.darts-minigames-code"
 
-# ------------------------------------------------------------- Argumente ----
+# ------------------------------------------------------------- Arguments ----
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -50,33 +50,33 @@ while [ $# -gt 0 ]; do
         -h|--help)
             sed -n '2,25p' "$0" | sed 's/^#  \{0,1\}//'
             exit 0 ;;
-        *) echo "Unbekannte Angabe: $1" >&2; exit 1 ;;
+        *) echo "Unknown option: $1" >&2; exit 1 ;;
     esac
 done
 
-# ------------------------------------------------------------- Werkzeuge ----
+# ----------------------------------------------------------------- Tools ----
 
-# Einmal festlegen, womit gesprochen wird. curl ist auf macOS ab Werk dabei,
-# auf Linux fast immer; wget springt ein, wo es fehlt.
+# Decide once what to talk with. curl ships with macOS and nearly always with
+# Linux; wget steps in where it is missing.
 if command -v curl >/dev/null 2>&1; then
-    WERKZEUG="curl"
+    TOOL="curl"
 elif command -v wget >/dev/null 2>&1; then
-    WERKZEUG="wget"
+    TOOL="wget"
 else
-    echo "Weder curl noch wget gefunden - eines von beiden wird gebraucht." >&2
+    echo "Found neither curl nor wget - one of them is required." >&2
     exit 1
 fi
 
-hole() {           # hole <url>  -> Rumpf auf die Ausgabe, Rueckgabewert zaehlt
-    if [ "$WERKZEUG" = curl ]; then
+fetch() {          # fetch <url>  -> body to stdout, exit status matters
+    if [ "$TOOL" = curl ]; then
         curl -fsS --max-time 5 "$1" 2>/dev/null
     else
         wget -q -O - --timeout=5 "$1" 2>/dev/null
     fi
 }
 
-melde() {          # melde <url> <json>  -> Antwort auf die Ausgabe
-    if [ "$WERKZEUG" = curl ]; then
+post_report() {    # post_report <url> <json>  -> reply to stdout
+    if [ "$TOOL" = curl ]; then
         printf '%s' "$2" | curl -fsS --max-time 10 \
             -H 'Content-Type: application/json; charset=utf-8' \
             --data-binary @- "$1" 2>/dev/null
@@ -87,21 +87,21 @@ melde() {          # melde <url> <json>  -> Antwort auf die Ausgabe
     fi
 }
 
-verb() {           # verb <methode> <url>  -> nur der Rueckgabewert zaehlt
-    if [ "$WERKZEUG" = curl ]; then
+verb() {           # verb <method> <url>  -> only the exit status matters
+    if [ "$TOOL" = curl ]; then
         curl -fsS --max-time 5 -X "$1" -o /dev/null "$2" 2>/dev/null
     else
-        # --method gibt es erst ab wget 1.15; wo es fehlt, bleibt der Befehl
-        # liegen und der Agent sagt das einmal.
+        # --method only exists from wget 1.15; where it is missing the command
+        # is dropped and the agent says so once.
         wget -q -O /dev/null --timeout=5 --method="$1" "$2" 2>/dev/null
     fi
 }
 
-# -------------------------------------------------------------- Adressen ----
+# ------------------------------------------------------------- Addresses ----
 
-# http:// abschneiden, Schraegstrich hinten weg, Port ergaenzen - alles drei
-# tippt man leicht falsch oder kopiert es aus der Adresszeile mit.
-aufraeumen_board() {
+# Strip http://, drop trailing slashes, add the port - all three are easy to
+# get wrong or to copy along from the address bar.
+clean_board() {
     b=$(printf '%s' "$1" | sed -e 's#^https\{0,1\}://##' -e 's#/*$##')
     case "$b" in
         *:[0-9]*) : ;;
@@ -110,7 +110,7 @@ aufraeumen_board() {
     printf '%s' "$b"
 }
 
-aufraeumen_server() {
+clean_server() {
     s=$(printf '%s' "$1" | sed 's#/*$##')
     case "$s" in
         http://*|https://*) : ;;
@@ -121,145 +121,145 @@ aufraeumen_server() {
 
 # ------------------------------------------------------------------ Code ----
 
-hole_code() {
+get_code() {
     if [ -n "$CODE" ]; then
         printf '%s' "$CODE" | tr 'a-z' 'A-Z'
         return
     fi
     if [ -r "$CODE_FILE" ]; then
-        vorhanden=$(tr -d ' \n\r\t' < "$CODE_FILE" | tr 'a-z' 'A-Z')
-        if [ -n "$vorhanden" ]; then
-            printf '%s' "$vorhanden"
+        existing=$(tr -d ' \n\r\t' < "$CODE_FILE" | tr 'a-z' 'A-Z')
+        if [ -n "$existing" ]; then
+            printf '%s' "$existing"
             return
         fi
     fi
-    # 8 Zeichen aus 32 sind rund 1e12 Moeglichkeiten. Zusammen mit der
-    # Ratenbegrenzung im Server ist Durchprobieren damit aussichtslos - und der
-    # Zufall kommt aus /dev/urandom, nicht aus $RANDOM.
-    neu=$(LC_ALL=C tr -dc "$ALPHABET" < /dev/urandom 2>/dev/null | head -c 8)
-    if [ ${#neu} -ne 8 ]; then
-        echo "Konnte keinen Code erzeugen (/dev/urandom nicht lesbar)." >&2
+    # 8 characters from 32 give about 1e12 possibilities. Together with the
+    # server's rate limiting, guessing is hopeless - and the randomness comes
+    # from /dev/urandom, not from $RANDOM.
+    new=$(LC_ALL=C tr -dc "$ALPHABET" < /dev/urandom 2>/dev/null | head -c 8)
+    if [ ${#new} -ne 8 ]; then
+        echo "Could not create an Agent ID (/dev/urandom not readable)." >&2
         exit 1
     fi
-    if ! printf '%s\n' "$neu" > "$CODE_FILE" 2>/dev/null; then
-        echo "Hinweis: Code konnte nicht gemerkt werden - er gilt nur fuer diesen Lauf." >&2
+    if ! printf '%s\n' "$new" > "$CODE_FILE" 2>/dev/null; then
+        echo "Note: the Agent ID could not be saved - it only holds for this run." >&2
     fi
-    printf '%s' "$neu"
+    printf '%s' "$new"
 }
 
 # ----------------------------------------------------------------- Start ----
 
 if [ -z "$BOARD" ]; then
-    printf 'Adresse deines Board-Managers (z. B. 192.168.0.10): '
+    printf 'Address of your Board Manager (e.g. 192.168.0.10): '
     read -r BOARD
 fi
 if [ -z "$BOARD" ]; then
-    echo "Ohne die Adresse des Boards geht es nicht. Abbruch." >&2
+    echo "Cannot continue without the board's address. Aborting." >&2
     exit 1
 fi
 
-SERVER=$(aufraeumen_server "$SERVER")
-BOARD=$(aufraeumen_board "$BOARD")
-CODE=$(hole_code)
+SERVER=$(clean_server "$SERVER")
+BOARD=$(clean_board "$BOARD")
+CODE=$(get_code)
 
-# In die Adresse der Befehle geht der Name ein - also nur durchlassen, was
-# wirklich ein Rechnername mit Port sein kann.
+# The name goes into the command URLs - so only let through what can really
+# be a host name with a port.
 if printf '%s' "$BOARD" | grep -qv '^[A-Za-z0-9._-]\{1,\}:[0-9]\{1,5\}$'; then
-    echo "Das sieht nicht nach einer Board-Adresse aus: $BOARD" >&2
+    echo "That does not look like a board address: $BOARD" >&2
     exit 1
 fi
 
 echo ""
-echo "  Darts-Minigames-Agent (Shell, ueber $WERKZEUG)"
+echo "  Darts Minigames agent (shell, using $TOOL)"
 echo "  Board   $BOARD"
 echo "  Server  $SERVER"
 echo ""
-echo "  Code fuer die Webseite:   $CODE"
+echo "  Agent ID for the website:   $CODE"
 echo ""
-echo '  Im Board-Fenster "Ueber den Agenten" waehlen und diesen Code eintragen.'
-echo "  Beenden mit Strg+C."
+echo "  In the Board window, choose the agent connection and enter this Agent ID."
+echo "  Press Ctrl+C to quit."
 echo ""
 
-trap 'echo ""; echo "Agent beendet."; exit 0' INT TERM
+trap 'echo ""; echo "Agent stopped."; exit 0' INT TERM
 
-# -------------------------------------------------------------- Schleife ----
+# ------------------------------------------------------------------ Loop ----
 
-letzter_zustand=""
-letzter_link=""
-letzter_ruf=0
-gemeldet=""
-beobachtet=1        # bis der Server sagt, dass niemand zusieht
-verb_gewarnt=0
+last_state=""
+last_link=""
+last_sent=0
+warned=""
+watched=1           # until the server says nobody is watching
+verb_warned=0
 
 while :; do
-    zustand=$(hole "http://$BOARD/api/state")
-    if [ -n "$zustand" ]; then
+    state=$(fetch "http://$BOARD/api/state")
+    if [ -n "$state" ]; then
         link="connected"
-        koerper="{\"code\":\"$CODE\",\"state\":$zustand,\"board\":\"connected\",\"message\":\"\"}"
+        body="{\"code\":\"$CODE\",\"state\":$state,\"board\":\"connected\",\"message\":\"\"}"
     else
         link="error"
-        koerper="{\"code\":\"$CODE\",\"state\":null,\"board\":\"error\",\"message\":\"Board nicht erreichbar ($BOARD)\"}"
+        body="{\"code\":\"$CODE\",\"state\":null,\"board\":\"error\",\"message\":\"Board unreachable ($BOARD)\"}"
     fi
 
-    jetzt=$(date +%s)
-    grenze=1
-    [ "$beobachtet" -eq 0 ] && grenze="$IDLE"
+    now=$(date +%s)
+    limit=1
+    [ "$watched" -eq 0 ] && limit="$IDLE"
 
-    geaendert=0
-    [ "$zustand" != "$letzter_zustand" ] && geaendert=1
-    [ "$link" != "$letzter_link" ] && geaendert=1
+    changed=0
+    [ "$state" != "$last_state" ] && changed=1
+    [ "$link" != "$last_link" ] && changed=1
 
-    faellig=0
-    [ $((jetzt - letzter_ruf)) -ge "$grenze" ] && faellig=1
+    due=0
+    [ $((now - last_sent)) -ge "$limit" ] && due=1
 
-    # Haengt ein Browser am Raum, wird jede Aenderung sofort gemeldet und sonst
-    # einmal je Sekunde - damit Befehle schnell ankommen, denn sie reisen als
-    # Antwort auf genau diese Meldung zurueck. Sieht niemand zu, reicht der
-    # langsame Takt: es wartet ja keiner.
-    if { [ "$beobachtet" -eq 1 ] && [ "$geaendert" -eq 1 ]; } || [ "$faellig" -eq 1 ]; then
-        antwort=$(melde "$SERVER/api/agent/state" "$koerper")
-        if [ -z "$antwort" ]; then
-            meldung="Server nicht erreichbar: $SERVER"
-            if [ "$meldung" != "$gemeldet" ]; then
-                echo "$meldung" >&2
-                gemeldet="$meldung"
+    # If a browser is attached to the room, every change is reported at once
+    # and otherwise once a second - so commands arrive quickly, since they
+    # ride back as the reply to exactly this report. If nobody is watching,
+    # the slow rate is enough: nobody is waiting.
+    if { [ "$watched" -eq 1 ] && [ "$changed" -eq 1 ]; } || [ "$due" -eq 1 ]; then
+        reply=$(post_report "$SERVER/api/agent/state" "$body")
+        if [ -z "$reply" ]; then
+            message="Server unreachable: $SERVER"
+            if [ "$message" != "$warned" ]; then
+                echo "$message" >&2
+                warned="$message"
             fi
             sleep 2
             continue
         fi
-        if [ -n "$gemeldet" ]; then
-            echo "verbunden mit $SERVER"
-            gemeldet=""
+        if [ -n "$warned" ]; then
+            echo "connected to $SERVER"
+            warned=""
         fi
-        letzter_zustand="$zustand"
-        letzter_link="$link"
-        letzter_ruf="$jetzt"
+        last_state="$state"
+        last_link="$link"
+        last_sent="$now"
 
-        # watched fehlt bei aelteren Servern - dann lieber im schnellen Takt
-        # bleiben, sonst kaemen Befehle nur noch im Fuenf-Sekunden-Takt an.
-        case "$antwort" in
-            *'"watched"'*false*) beobachtet=0 ;;
-            *) beobachtet=1 ;;
+        # Older servers don't send watched - then better stay at the fast
+        # rate, otherwise commands would only arrive every five seconds.
+        case "$reply" in
+            *'"watched"'*false*) watched=0 ;;
+            *) watched=1 ;;
         esac
 
         # "cmds": ["reset", "stop"]  ->  reset stop
-        befehle=$(printf '%s' "$antwort" \
+        cmds=$(printf '%s' "$reply" \
             | sed -n 's/.*"cmds"[[:space:]]*:[[:space:]]*\[\([^]]*\)\].*/\1/p' \
             | tr -d '"' | tr ',' ' ')
-        for befehl in $befehle; do
-            case "$befehl" in
-                start|stop) methode="PUT" ;;
-                reset)      methode="POST" ;;
+        for cmd in $cmds; do
+            case "$cmd" in
+                start|stop) method="PUT" ;;
+                reset)      method="POST" ;;
                 *)          continue ;;
             esac
-            if verb "$methode" "http://$BOARD/api/$befehl"; then
-                echo "Befehl $befehl ans Board"
-            elif [ "$WERKZEUG" = wget ] && [ "$verb_gewarnt" -eq 0 ]; then
-                echo "Start/Stop/Reset brauchen wget 1.15 oder neuer (--method)." >&2
-                echo "Die Wuerfe kommen trotzdem an." >&2
-                verb_gewarnt=1
+            if verb "$method" "http://$BOARD/api/$cmd"; then
+                echo "Command $cmd sent to the board"
+            elif [ "$TOOL" = wget ] && [ "$verb_warned" -eq 0 ]; then
+                echo "Start/Stop/Reset need wget 1.15 or newer (--method)." >&2
+                echo "Darts still come through." >&2
+                verb_warned=1
             else
-                echo "Befehl $befehl fehlgeschlagen" >&2
+                echo "Command $cmd failed" >&2
             fi
         done
     fi

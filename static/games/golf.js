@@ -1,8 +1,8 @@
-/* Dart-Golf – 18 Loecher fuer zwei Spieler.
-   Loch N hat die Zielzahl N. Pro Loch drei Pfeile, der beste zaehlt:
-   Triple = 1 (Hole-in-One), Double = 2, inneres Single = 3, aeusseres Single = 4.
-   Drei Treffer im selben Feld geben einen Punkt Abzug (3x Triple = 0).
-   Kein Treffer auf der Zielzahl = 7 Punkte. Die niedrigste Gesamtzahl gewinnt. */
+/* Darts Golf – 18 holes for two players.
+   Hole N has target number N. Three darts per hole, the best one counts:
+   Triple = 1 (hole-in-one), Double = 2, inner Single = 3, outer Single = 4.
+   Three hits in the same bed take one point off (3x Triple = 0).
+   No hit on the target number = 7 points. The lowest total wins. */
 import { defineGame, OTHER } from "../core/game.js";
 import { R, nameOf, numberWedge, segOf } from "../core/board.js";
 import { GAME, UI } from "../config.js";
@@ -12,37 +12,37 @@ const C = GAME.golf;
 
 export default defineGame({
   id: "golf",
-  title: "Dart-Golf",
+  title: "Darts Golf",
   icon: "flag",
-  group: "klassisch",
-  blurb: "18 Löcher: Loch N ist die Zahl N. Wer am Ende am wenigsten Punkte hat, gewinnt.",
+  group: "classic",
+  blurb: "18 holes: hole N is number N. Fewest points at the end wins.",
   rules: [
-    "18 Löcher (oder 9): Loch N hat die Zielzahl N, pro Loch bis zu drei Pfeile.",
-    "Der beste Pfeil zählt: Triple = 1 (Hole-in-One), Double = 2, inneres Single = 3, äußeres Single = 4.",
-    "Hat-Trick: alle drei Pfeile im selben Feld der Zielzahl geben einen Punkt Abzug – 3x Triple = 0.",
-    "Ziel verfehlt oder falsche Zahl (auch Bull): 7 Punkte für das Loch.",
-    "Das nächste Loch schlägt an, wer das vorige besser gespielt hat.",
-    "Die niedrigste Gesamtzahl gewinnt.",
+    "18 holes (or 9): hole N has target number N, up to three darts per hole.",
+    "The best dart counts: Triple = 1 (hole-in-one), Double = 2, inner Single = 3, outer Single = 4.",
+    "Hat-trick: all three darts in the same bed of the target number take one point off – 3x Triple = 0.",
+    "Target missed or wrong number (Bull included): 7 points for the hole.",
+    "Whoever played the previous hole better tees off on the next one.",
+    "The lowest total wins.",
   ],
-  setup: [{ key: "holes", type: "select", label: "Löcher", options: [9, 18], def: C.holes }],
+  setup: [{ key: "holes", type: "select", label: "Holes", options: [9, 18], def: C.holes }],
   stats: [{ key: "total", kind: "big" }, { key: "info", kind: "small" }],
   side: { title: "Scorecard", kind: "table", cls: "golfcard" },
 
   newState() { return { hole: 1, total: [0, 0], cards: [[], []] }; },
 
-  startNote() { return "Loch 1 · Ziel ist die 1"; },
+  startNote() { return "Hole 1 · target is the 1"; },
 
-  /* ---------- Wertung ----------
-     Nur die Zielzahl zaehlt; das Bed bestimmt die Punkte. */
+  /* ---------- Scoring ----------
+     Only the target number counts; the bed decides the points. */
   valueOf(t) {
     const s = segOf(t);
-    if ((s.number || 0) !== this.g.hole) return null;      // falsche Zahl oder daneben
-    if ((s.multiplier || 0) === 3) return 1;               // Hole-in-One
+    if ((s.number || 0) !== this.g.hole) return null;      // wrong number or a miss
+    if ((s.multiplier || 0) === 3) return 1;               // hole-in-one
     if ((s.multiplier || 0) === 2) return 2;
     return s.bed === "SingleOuter" ? 4 : 3;
   },
 
-  // Ergebnis der laufenden Aufnahme: bester Pfeil, ggf. Hattrick-Bonus
+  // Result of the current visit: best dart, plus hat-trick bonus if any
   evalHole(darts) {
     const hits = darts.map((t) => this.valueOf(t)).filter((v) => v !== null);
     let score = hits.length ? Math.min(...hits) : C.miss;
@@ -54,9 +54,9 @@ export default defineGame({
 
   holeText(e) {
     const g = this.g;
-    return e.hat ? `Hattrick – ein Punkt Abzug · Loch ${g.hole}: ${e.score}`
-      : e.miss ? `Ziel ${g.hole} nicht getroffen · ${C.miss} Punkte`
-      : `Loch ${g.hole}: ${e.score} ${e.score === 1 ? "(Hole-in-One!)" : "Punkte"}`;
+    return e.hat ? `Hat-trick – one point off · Hole ${g.hole}: ${e.score}`
+      : e.miss ? `Target ${g.hole} missed · ${C.miss} points`
+      : `Hole ${g.hole}: ${e.score} ${e.score === 1 ? "(hole-in-one!)" : "points"}`;
   },
 
   onTurn(darts) {
@@ -65,27 +65,27 @@ export default defineGame({
     g.cards[g.thrower][g.hole - 1] = e.score;
     g.total[g.thrower] += e.score;
     g.lastText = this.holeText(e);
-    return { main: this.name(g.thrower) + (e.score === 0 ? " – perfekt!" : ""),
+    return { main: this.name(g.thrower) + (e.score === 0 ? " – perfect!" : ""),
              sub: g.lastText, cue: e.score <= 1 ? "win" : "turn" };
   },
 
   onRound() {
     const g = this.g;
     const a = g.cards[0][g.hole - 1], b = g.cards[1][g.hole - 1];
-    g.starter = a === b ? g.starter : (a < b ? 0 : 1);     // besseres Loch schlaegt ab
+    g.starter = a === b ? g.starter : (a < b ? 0 : 1);     // better hole tees off
     g.thrower = g.starter;
 
     if (g.hole >= g.holes) {
       const w = this.leader(g.total, "low");
-      return this.finish(w === null ? "Unentschieden" : this.name(w) + " gewinnt",
-        `${g.total[0]} : ${g.total[1]} Punkte nach ${g.holes} Löchern`);
+      return this.finish(w === null ? "Draw" : this.name(w) + " wins",
+        `${g.total[0]} : ${g.total[1]} points after ${g.holes} holes`);
     }
     g.hole++;
     this.next(g.lastText.split(" · ")[0] + ` · ${a} : ${b}`,
-      `Loch ${g.hole} · Ziel ist die ${g.hole} · ${this.name(g.starter)} schlägt ab`);
+      `Hole ${g.hole} · target is the ${g.hole} · ${this.name(g.starter)} tees off`);
   },
 
-  /* ---------- Anzeige ---------- */
+  /* ---------- Display ---------- */
   paint(layer) {
     const g = this.g;
     const w = numberWedge(g.hole, R.obull, R.dOut, "#ffffff", 0.22);
@@ -97,25 +97,25 @@ export default defineGame({
 
   phaseText() {
     const g = this.g;
-    return g.phase === "done" ? "Runde beendet" : `Loch ${g.hole} / ${g.holes} · Ziel ${g.hole}`;
+    return g.phase === "done" ? "Round over" : `Hole ${g.hole} / ${g.holes} · target ${g.hole}`;
   },
 
   turnText() {
     const g = this.g;
     if (g.phase === "done") return this.winnerText(g.total, "low");
     const e = this.evalHole(this.pending);
-    return `${this.name(g.thrower)} ist dran (${this.pending.length} / ${UI.dartsPerTurn} Pfeile)` +
-      (this.pending.length ? ` · aktuell ${e.score}` : "");
+    return `${this.name(g.thrower)} to throw (${this.pending.length} / ${UI.dartsPerTurn} darts)` +
+      (this.pending.length ? ` · currently ${e.score}` : "");
   },
 
   stat(p) {
     const g = this.g;
     const played = g.cards[p].filter((v) => v !== undefined).length;
-    return { total: g.total[p], info: this.isBull() ? "–" : `${played} von ${g.holes} Löchern` };
+    return { total: g.total[p], info: this.isBull() ? "–" : `${played} of ${g.holes} holes` };
   },
 
-  /* Scorecard: die Loecher stehen untereinander, ein Block je Neun.
-     So bleibt jede Zelle gross genug zum Lesen, statt 18 Spalten zu quetschen. */
+  /* Scorecard: the holes are listed top to bottom, one block per nine.
+     That keeps every cell large enough to read instead of squeezing 18 columns. */
   shortName(p) { return this.name(p).trim().split(/\s+/)[0].slice(0, 7); },
 
   cardCell(p, i, extra) {
@@ -124,7 +124,7 @@ export default defineGame({
     return `<td class="v ${cls}${extra}">${v === undefined ? "·" : v}</td>`;
   },
 
-  /* Eine Lochzeile: Nummer + Wert je Spieler. Das laufende Loch liegt auf einem Band. */
+  /* One hole row: number + value per player. The current hole sits on a highlight band. */
   holeRow(i) {
     const g = this.g;
     if (i >= g.holes) return `<td class="pad"></td><td class="pad"></td><td class="pad"></td>`;
@@ -146,24 +146,24 @@ export default defineGame({
       `<th class="n p0">${esc(this.shortName(0))}</th>` +
       `<th class="n p1">${esc(this.shortName(1))}</th>`;
 
-    let html = `<tr>${head("Loch")}${split ? `<th class="gap"></th>${head("Loch")}` : ""}</tr>`;
+    let html = `<tr>${head("Hole")}${split ? `<th class="gap"></th>${head("Hole")}` : ""}</tr>`;
     for (let i = 0; i < rows; i++) {
       html += `<tr>${this.holeRow(i)}` +
               (split ? gap + this.holeRow(rows + i) : "") + `</tr>`;
     }
-    /* Fusszeile: links die Summe der ersten Neun, rechts das Gesamtergebnis. */
+    /* Footer: the front nine total on the left, the overall total on the right. */
     const sumRow = (label, from, to, cls) =>
       `<td class="h ${cls}">${label}</td>` +
       `<td class="v ${cls}">${this.sumOf(0, from, to)}</td>` +
       `<td class="v ${cls}">${this.sumOf(1, from, to)}</td>`;
     html += `<tr class="tot">` + sumRow(split ? "Out" : "Σ", 0, rows, "sum") +
-      (split ? gap + sumRow("Ges.", 0, g.holes, "sum ges") : "") + `</tr>`;
+      (split ? gap + sumRow("Tot.", 0, g.holes, "sum tot") : "") + `</tr>`;
     return html;
   },
 
   box(t) {
     const v = this.valueOf(t), nm = nameOf(t);
-    if (v === null) return { main: "–", sub: nm + " · daneben", cls: "dead" };
-    return { main: v, sub: nm + (v === 1 ? " · Hole-in-One" : "") };
+    if (v === null) return { main: "–", sub: nm + " · miss", cls: "dead" };
+    return { main: v, sub: nm + (v === 1 ? " · hole-in-one" : "") };
   },
 });

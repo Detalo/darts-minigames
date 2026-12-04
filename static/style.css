@@ -1,57 +1,57 @@
-/* Darts-Plattform – Stylesheet.
+/* Darts platform – stylesheet.
 
-   Fast alles HTML entsteht zur Laufzeit aus den Spielbeschreibungen
-   (core/layout.js). Diese Klassen sind der Vertrag zwischen Layout und CSS –
-   wer eine davon umbenennt, muss beide Seiten aendern:
+   Almost all HTML is built at runtime from the game descriptions
+   (core/layout.js). These classes are the contract between layout and CSS –
+   rename one and you must change both sides:
 
-     .view            eine Ansicht (Menue und je ein Spiel); .hidden blendet aus
-     .cardGroup       eine Gruppe im Menue (Ueberschrift + .cards), aus games/index.js
-     .card            Menue-Kachel, .info ist das "i" fuer die Regeln,
-                      .ic das grosse Zeichen im Hintergrund (core/icons.js)
-     .playLayout      Spielansicht: Spalte links, Scheibe mittig, Spalte rechts
-     .boardHost       Rahmen um die Scheibe; darin .flash und .setup
-     .flash           grosse Einblendung ueber der Scheibe (.show macht sie sichtbar)
-     .byHand          Hinweis in der Zeile unter der Scheibe, wenn von Hand gespielt wird
-     .setup           Einstellpanel vor dem Ausbullen (.show), darin .opt und .go;
-                      .waiting zeigt als Gast statt der Felder nur .waitHost
-     .waitTag         "Warte auf Host" am Ende der Knopfzeile (nur online, als Gast)
-     .pcard           Spielerkarte, .p0/.p1 faerben den Rand, .active hebt sie hervor
-     .fieldNums/.num  grosse Zahlen auf der Karte (stats-Art "nums"), .empty = grau
-     .dartrow/.dartbox  die Wurf-Felder unter der Scheibe
-                      .empty = noch kein Pfeil, .dead = zaehlt nicht
-     .log             Liste im Seitenpanel (side.kind "list")
-     .scorecard       Tabelle im Seitenpanel (side.kind "table"), .ace/.bad/.sum je Zelle
-     .scorecard.golfcard  Golf-Karte: Loecher untereinander, .now = laufendes Loch
-     .modal/.modalBox Regel-, Prompt-, Board-, Lobby- und Einstellungsfenster (.show)
-     .pick/.pickOpt   die Wahl "zu zweit hier / online" im Lobby-Fenster, .on = gewaehlt
-     .ways/.way       die zwei Wege in eine Online-Lobby (eroeffnen / beitreten)
-     .codeCard        der Lobby-Code samt Kopierknoepfen, .lobbyStatus die Zeile darunter
-     .chat            Chat unten rechts (core/chat.js): .chatBubble mit .chatBadge,
-                      .chatPanel klappt mit .chat.open auf, .cmsg/.cnote sind die Zeilen
-     .chatPops/.chatPop  eingehende Nachricht poppt ueber der Blase auf, .go blendet sie aus
-     .resume          "Zurueck zu ..." mittig in der Leiste, solange eine Partie laeuft
-     .boardBox        das Board-Fenster, groesser gesetzt als die uebrigen
-     .boardField      ein Feld darin: Beschriftung, Eingabe, erklaerender Satz
-     .boardRow        eine Zeile im Board-Fenster (Adresse, Zustand)
-     .boardFoot       Fuss des Board-Fensters: Zustand und Befehle ans Board
-     .dlBox           Agent einrichten: .dlPick waehlt die Variante, .dlPanel zeigt sie,
-                      .dlFile je Datei, .dlMark der Griff fuers Lesezeichen
-     .nameRow         eine Zeile im Spieler-Fenster (core/players.js)
-     .setGroup/.setRow  eine Gruppe bzw. eine Zeile im Einstellungsfenster (core/settings.js),
-                      .setIn ist die Eingabe rechts, .tag das Abzeichen "Scheibe neu" usw.
-     .cueBox/.cueTable  ein Tonsignal zum Aufklappen und seine Notentabelle
-     .pop / .bump     einmalige Bewegung: neues Wurf-Feld bzw. geaenderte Zahl
-                      (core/game.js setzt beide), .view.enter = Ansicht faehrt herein
+     .view            one view (the menu, and one per game); .hidden hides it
+     .cardGroup       a group in the menu (heading + .cards), from games/index.js
+     .card            menu tile, .info is the "i" for the rules,
+                      .ic the large icon in the background (core/icons.js)
+     .playLayout      game view: column left, board in the middle, column right
+     .boardHost       frame around the board; holds .flash and .setup
+     .flash           large overlay above the board (.show makes it visible)
+     .byHand          note in the line under the board when playing by hand
+     .setup           setup panel before the bull-off (.show), holds .opt and .go;
+                      .waiting shows the guest only .waitHost instead of the fields
+     .waitTag         "Waiting for the host" at the end of the button row (online guest only)
+     .pcard           player card, .p0/.p1 colour the border, .active highlights it
+     .fieldNums/.num  large numbers on the card (stats kind "nums"), .empty = grey
+     .dartrow/.dartbox  the dart boxes under the board
+                      .empty = no dart yet, .dead = does not count
+     .log             list in the side panel (side.kind "list")
+     .scorecard       table in the side panel (side.kind "table"), .ace/.bad/.sum per cell
+     .scorecard.golfcard  golf card: holes stacked, .now = current hole
+     .modal/.modalBox rules, prompt, board, lobby and settings windows (.show)
+     .pick/.pickOpt   the "two players here / online" choice in the lobby window, .on = chosen
+     .ways/.way       the two ways into an online lobby (open / join)
+     .codeCard        the lobby code with its copy buttons, .lobbyStatus the line below
+     .chat            chat in the bottom right (core/chat.js): .chatBubble with .chatBadge,
+                      .chatPanel opens with .chat.open, .cmsg/.cnote are the lines
+     .chatPops/.chatPop  an incoming message pops up above the bubble, .go fades it out
+     .resume          "Back to ..." centred in the bar while a game is running
+     .boardBox        the board window, set larger than the others
+     .boardField      a field in it: label, input, explanatory sentence
+     .boardRow        a row in the board window (address, status)
+     .boardFoot       footer of the board window: status and commands to the board
+     .dlBox           agent setup: .dlPick picks the variant, .dlPanel shows it,
+                      .dlFile per file, .dlMark the handle for the bookmark
+     .nameRow         a row in the player window (core/players.js)
+     .setGroup/.setRow  a group or a row in the settings window (core/settings.js),
+                      .setIn is the input on the right, .tag the badge "redraws board" etc.
+     .cueBox/.cueTable  a sound cue to expand, and its note table
+     .pop / .bump     one-off motion: new dart box or changed number
+                      (core/game.js sets both), .view.enter = view slides in
 
-   Farben stehen als Tokens in :root; jedes Design ([data-theme="neon"] usw.) setzt
-   dieselben Tokens neu – die Regeln darunter bleiben unveraendert. Die Liste der
-   Designs steht in core/theme.js, dort auch die Farben, die das CSS nicht setzen
-   kann: die gezeichnete Scheibe und die Spielerfarben (beide aus config.js).
-   Am Ende der Datei steht die Bewegung; data-anim="off" stellt sie still. */
+   Colours are tokens in :root; every theme ([data-theme="neon"] etc.) sets the
+   same tokens again – the rules below stay unchanged. The list of themes is in
+   core/theme.js, along with the colours CSS cannot set: the drawn board and the
+   player colours (both from config.js).
+   Motion sits at the end of the file; data-anim="off" stops it. */
 
 :root{
-  /* Klassisch – zugleich die Liste aller Tokens. Jedes Design unten setzt sie neu;
-     --p0/--p1 kommen aus PLAYERS.colors (core/settings.js schreibt sie ans <html>). */
+  /* Classic – and at the same time the list of all tokens. Every theme below sets them again;
+     --p0/--p1 come from PLAYERS.colors (core/settings.js writes them onto <html>). */
   --bg:#12141a; --grad:none;
   --fg:#e8eaf0; --fg2:#c3cad9; --mut:#8b93a7; --dim:#3a4152;
   --pan:#1b1e27; --panHi:#1e2635; --ink:#0f1117;
@@ -64,10 +64,10 @@
   --p0:#4ea1ff; --p0rgb:78,161,255; --p1:#f0b429; --p1rgb:240,180,41;
 }
 
-/* ---------- Designs ----------
-   Nur Tokens – die Regeln darunter bleiben fuer alle Designs dieselben.
-   Die Liste fuers Einstellungsfenster und die passenden Scheibenfarben
-   stehen in core/theme.js. */
+/* ---------- Themes ----------
+   Tokens only – the rules below stay the same for every theme.
+   The list for the settings window and the matching board colours
+   are in core/theme.js. */
 [data-theme="neon"]{
   --bg:#06070d;
   --grad:radial-gradient(1100px 800px at 12% -10%,#13275c 0,transparent 60%),
@@ -83,7 +83,7 @@
   --ok:#2bff88; --warn:#ffd166; --err:#ff3d7f;
   --rad:16px; --radS:11px;
 }
-[data-theme="sonne"]{
+[data-theme="sun"]{
   --bg:#150a24;
   --grad:radial-gradient(1000px 700px at 8% -12%,#6d2b6b 0,transparent 58%),
          radial-gradient(900px 650px at 105% 8%,#a33b4a 0,transparent 52%),
@@ -98,7 +98,7 @@
   --ok:#7ee0a0; --warn:#ffc857; --err:#ff5d73;
   --rad:18px; --radS:12px;
 }
-[data-theme="minze"]{
+[data-theme="mint"]{
   --bg:#eef4f1;
   --grad:radial-gradient(900px 600px at 0% -12%,#d3f2e3 0,transparent 60%),
          radial-gradient(820px 620px at 108% 0%,#ffe6c9 0,transparent 55%),
@@ -117,8 +117,8 @@
 body{margin:0;color:var(--fg);font:15px/1.4 system-ui,-apple-system,sans-serif;
   background-color:var(--bg);background-image:var(--grad);
   background-attachment:fixed;background-size:180% 180%}
-/* Kopfzeile. Der Board-Zustand steht hier fest sichtbar statt nur hinter dem
-   Fenster – waehrend des Spiels will man ihn im Blick haben. */
+/* Header. The board status is always visible here rather than only behind the
+   window – during a game you want to keep an eye on it. */
 .topbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;
   padding:13px max(16px,env(safe-area-inset-left)) 13px max(16px,env(safe-area-inset-right));
   position:sticky;top:0;z-index:5;
@@ -132,16 +132,16 @@ body{margin:0;color:var(--fg);font:15px/1.4 system-ui,-apple-system,sans-serif;
 .bm-mid{fill:none;stroke:var(--acc);stroke-width:1.6;opacity:.75}
 .bm-bull{fill:var(--err)}
 .tools{display:flex;align-items:center;gap:10px}
-/* Knoepfe im Balken sind groesser als die im Inhalt – sie werden im Vorbeigehen
-   getroffen, oft mit dem Daumen. */
+/* Buttons in the bar are larger than those in the content – they get hit in
+   passing, often with a thumb. */
 .topbar button{font-size:15px;padding:9px 16px}
 .topbar button.icon{padding:0;width:42px;height:42px;font-size:18px}
-/* Im Spiel raeumt die Kopfzeile auf – "Uebersicht" bleibt, das ist der Weg
-   zurueck. Die Namen aendert man ohnehin vor der Partie. */
+/* In a game the header tidies up – "Overview" stays, it is the way
+   back. Names are changed before the game anyway. */
 body.playing #playersBtn{display:none}
 .spacer{flex:1}
 
-/* Zustandsknopf: der Punkt sagt es auf einen Blick, der Text beim Hinsehen. */
+/* Status button: the dot tells at a glance, the text on a closer look. */
 .topbar .statusBtn{display:inline-flex;align-items:center;gap:11px;
   background:var(--pan);color:var(--fg2);border:1px solid var(--line);
   border-radius:999px;padding:9px 19px 9px 16px;font-size:15px;
@@ -154,15 +154,15 @@ body.playing #playersBtn{display:none}
 .dot.off{background:var(--err);box-shadow:0 0 0 4px rgba(239,75,75,.16)}
 .dot.ok{background:var(--ok);box-shadow:0 0 0 4px rgba(62,207,122,.2)}
 .dot.busy{background:var(--warn);box-shadow:0 0 0 4px rgba(240,180,41,.2)}
-/* "von Hand": kein Fehler und keine Verbindung – eine eigene Farbe. */
+/* "by hand": neither an error nor a connection – a colour of its own. */
 .dot.hand{background:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 20%,transparent)}
 
-/* Am Handy: Marke und Werkzeuge in die erste Reihe, der Zustand quer darunter –
-   sonst treibt der Abstandhalter drei Reihen auseinander. */
+/* On a phone: brand and tools in the first row, the status across below –
+   otherwise the spacer pushes three rows apart. */
 @media (max-width:620px){
-  /* Umbruch statt Abstandhalter. Ohne order landet alles ohne Nummer vor der
-     Marke – das betraf das Online-Abzeichen schon vorher und den Knopf zurueck
-     ins Spiel jetzt auch. */
+  /* A line break instead of a spacer. Without order, everything without a number
+     lands before the brand – that already hit the online badge, and now the
+     button back into the game as well. */
   .topbar .spacer{display:none}
   .brand{order:1}
   .tools{order:2;margin-left:auto}
@@ -171,8 +171,8 @@ body.playing #playersBtn{display:none}
   .topbar .resume{order:5;flex:1 0 100%;text-align:center}
 }
 .pill{font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:10px;padding:1px 8px}
-/* Der Weg zurueck in die laufende Partie – bewusst der auffaelligste Knopf in
-   der Leiste, denn er repariert einen Fehlklick. */
+/* The way back into the running game – deliberately the most eye-catching button
+   in the bar, because it undoes a misclick. */
 .topbar .resume{font-size:16px;font-weight:600;padding:10px 22px;
   background:var(--acc);border-color:var(--acc);color:var(--onAcc)}
 .topbar .resume:hover:not(:disabled){background:var(--accHi)}
@@ -183,33 +183,33 @@ button:disabled{opacity:.4;cursor:default}
 input{background:var(--ink);color:var(--fg);border:1px solid var(--line);border-radius:var(--radS);padding:6px 8px}
 main{padding:18px}
 .view.hidden{display:none}
-/* Allgemein: was .hidden traegt, ist weg. Ohne das greift die Klasse nur bei
-   .view, und alles andere damit Versteckte bleibt sichtbar. */
+/* In general: whatever carries .hidden is gone. Without this the class only works on
+   .view, and everything else hidden with it stays visible. */
 .hidden{display:none}
 h1{font-size:20px;margin:0 0 14px}
-/* Menue: je Gruppe eine Ueberschrift, darunter die Kacheln nebeneinander. */
+/* Menu: one heading per group, the tiles side by side below it. */
 .cardGroup{margin:0 0 24px}
 .cardGroup h2{font-size:17px;margin:0 0 3px}
 .cardGroup .hint{margin:0 0 12px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 .card{text-align:left;min-height:124px;padding:14px;border-radius:var(--rad);
   position:relative;overflow:hidden}
-/* Das Zeichen ist der Hintergrund der Kachel: so hoch wie sie selbst, rechts
-   angeschlagen und leicht ueber den Rand hinaus. Der Text liegt darueber und
-   haelt rechts so viel Abstand, dass beides nebeneinander lesbar bleibt. */
+/* The icon is the tile's background: as tall as the tile, aligned
+   right and slightly over the edge. The text sits on top and keeps
+   enough space on the right that both stay readable side by side. */
 .card .ic{position:absolute;right:-8px;top:50%;transform:translateY(-50%);
   height:calc(100% - 16px);width:auto;aspect-ratio:1;opacity:.3;pointer-events:none;
   transition:opacity .18s,transform .18s}
-/* Wo der Text ueber dem Zeichen liegt, wird dieses dahinter weichgezeichnet –
-   der Rahmen dafuer ist genau der Textblock, darum haelt er den Abstand nach
-   rechts ueber margin (padding wuerde den Weichzeichner mit ausdehnen).
-   Ohne backdrop-filter im Browser bleibt einfach alles scharf. */
-/* Die Unschaerfe sitzt nicht am Text selbst, sondern auf einer eigenen Ebene
-   dahinter (::before mit z-index -1 im eigenen Stapel des Textblocks). Nur so
-   laesst sie sich ausblenden, ohne die Schrift mit auszublenden: zwei Masken
-   (quer und hoch) werden verschnitten, dadurch laeuft die Unschaerfe nach
-   rechts, oben und unten weich aus – hinter der Schrift bleibt sie voll.
-   Browser ohne backdrop-filter zeigen einfach alles scharf. */
+/* Where the text lies over the icon, the icon behind it is blurred –
+   the frame for that is exactly the text block, which is why it keeps its
+   right-hand space via margin (padding would stretch the blur too).
+   Without backdrop-filter in the browser everything simply stays sharp. */
+/* The blur does not sit on the text itself but on its own layer
+   behind it (::before with z-index -1 in the text block's own stacking context).
+   Only that way can it fade out without fading the text: two masks
+   (horizontal and vertical) are intersected, so the blur fades softly to the
+   right, top and bottom – behind the text it stays full.
+   Browsers without backdrop-filter simply show everything sharp. */
 .card h2,.card p{position:relative;z-index:0}
 .card h2::before,.card p::before{
   content:"";position:absolute;inset:-7px -34px -7px -9px;z-index:-1;
@@ -218,7 +218,7 @@ h1{font-size:20px;margin:0 0 14px}
     linear-gradient(180deg,transparent 0,#000 9px,#000 calc(100% - 9px),transparent 100%);
   mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 38px),transparent 100%),
     linear-gradient(180deg,transparent 0,#000 9px,#000 calc(100% - 9px),transparent 100%);
-  -webkit-mask-composite:source-in;             /* aeltere WebKit-Schreibweise */
+  -webkit-mask-composite:source-in;             /* older WebKit syntax */
   mask-composite:intersect;
 }
 .card h2{font-size:17px;margin:0 40px 6px 0}
@@ -259,20 +259,20 @@ button.icon.muted{color:var(--mut)}
 .dartbox.empty b{color:var(--dim)}
 .dartbox.dead{opacity:.45;text-decoration:line-through}
 .opt{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);margin-bottom:16px}
-/* ---------- Board-Fenster ----------
-   Aufbau von oben nach unten: welcher Weg (.boardField mit dem Auswahlfeld und
-   seinem Steckbrief), was er braucht (.boardField mit Adresse bzw. Agent-ID),
-   womit er eingerichtet wird (.dlBox) und zuletzt der Fuss (.boardFoot) mit
-   Zustand und den Befehlen ans Board.
+/* ---------- Board window ----------
+   Top to bottom: which way (.boardField with the select and its
+   profile), what it needs (.boardField with address or agent ID),
+   what sets it up (.dlBox) and finally the footer (.boardFoot) with
+   status and the commands to the board.
 
-   Groesser gesetzt als die uebrigen Fenster, und mit Absicht: hier wird einmal
-   etwas eingerichtet und dabei gelesen - nicht im Spiel nebenbei geklickt. */
+   Set larger than the other windows, on purpose: this is where something is
+   set up once and read along the way - not clicked in passing during a game. */
 .boardBox{max-width:760px;width:min(94vw,760px);padding:26px 30px 24px}
 #boardModal h2{font-size:24px;margin:0 0 8px}
 #boardModal > .modalBox > .hint{font-size:14px;line-height:1.55;margin:0 0 20px}
 
-/* Ein Feld: Beschriftung, Eingabe, darunter der erklaerende Satz. Die
-   Beschriftung stand frueher nur im title-Attribut - zu sehen war sie nicht. */
+/* A field: label, input, the explanatory sentence below. The
+   label used to live only in the title attribute - it was never visible. */
 .boardField{margin:0 0 18px}
 .boardField.hidden{display:none}
 .boardField > label{display:block;margin:0 0 7px;font-size:12px;font-weight:600;
@@ -286,30 +286,30 @@ button.icon.muted{color:var(--mut)}
 #boardMode:focus-visible,.boardField #boardIp:focus-visible{outline:none;
   border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
 
-/* Der Steckbrief des gewaehlten Weges. Er traegt die eigentliche Auskunft des
-   Fensters, darum lesbar gross und nicht in Grau versteckt. */
+/* The profile of the chosen way. It carries the window's actual information,
+   so it is readably large and not hidden in grey. */
 .boardHelp{margin:9px 0 0;font-size:14px;line-height:1.55;color:var(--fg2)}
 
 .boardRow{display:flex;gap:10px;align-items:center;margin:0 0 12px}
 .boardRow:last-child{margin-bottom:0}
 .boardRow input{flex:1;min-width:0}
-/* Muss .modalBox button{width:100%} weiter unten schlagen - daher zweiklassig. */
+/* Has to beat .modalBox button{width:100%} further down - hence two classes. */
 .modalBox .boardRow button{width:auto;flex:none}
-/* Verbinden ist der Knopf, auf den das Fenster hinauslaeuft. */
+/* Connect is the button the window leads up to. */
 .modalBox .boardRow #connectBtn{font-size:15px;font-weight:600;padding:11px 24px;
   background:var(--acc);border-color:var(--acc);color:var(--onAcc)}
 .modalBox .boardRow #connectBtn:hover{background:var(--accHi);border-color:var(--accHi)}
 
 #boardWarn{margin:10px 0 0;font-size:13px;line-height:1.5}
 
-/* Diese vier gelten fuer jeden Hinweistext, nicht nur hier im Board-Fenster. */
+/* These four apply to every hint text, not only here in the board window. */
 .hint.warn{color:var(--warn);border-left:2px solid currentColor;padding-left:8px}
 .hint.hidden{display:none}
 .hint a{color:var(--acc);text-decoration:none;border-bottom:1px solid var(--line)}
 .hint a:hover{color:var(--fg);border-bottom-color:var(--edge2)}
 
-/* Fuss: Zustand und Befehle gehoeren zusammen und verschwinden zusammen, wenn
-   ohne Board gespielt wird. Ein Strich trennt sie vom Einrichten darueber. */
+/* Footer: status and commands belong together and disappear together when
+   playing without a board. A rule separates them from the setup above. */
 .boardFoot{margin-top:22px;padding-top:18px;border-top:1px solid var(--line2)}
 .boardFoot.hidden{display:none}
 .boardRow.status{font-size:15px;color:var(--fg2);margin-bottom:14px;gap:10px}
@@ -317,11 +317,11 @@ button.icon.muted{color:var(--mut)}
 .modalBox .modalRow.boardCmds{margin:0 0 16px}
 .modalBox .modalRow.boardCmds button{font-size:15px;padding:10px 18px}
 
-/* ---- Agent einrichten: Lesezeichen bzw. Dateien (nur bei diesen Wegen) ----
-   Oben die Wahl der Variante als Kacheln - dieselbe Sprache wie die Wahl im
-   Lobby-Fenster (.pickOpt), damit sich das Fenster nicht fremd anfuehlt. Gibt
-   es nur eine Variante, faellt die Wahl weg (siehe renderDownloads). Darunter
-   die gewaehlte: Satz, Schritte bzw. Dateien, Verweis nach draussen. */
+/* ---- Agent setup: bookmark or files (only for these ways) ----
+   At the top the choice of variant as tiles - the same language as the choice in
+   the lobby window (.pickOpt), so the window does not feel foreign. If there
+   is only one variant, the choice disappears (see renderDownloads). Below it
+   the chosen one: sentence, steps or files, link to the outside. */
 .dlBox{margin:0 0 4px;border:1px solid var(--line);border-radius:var(--rad);
   padding:18px;background:var(--ink)}
 .dlBox.hidden{display:none}
@@ -333,9 +333,9 @@ button.icon.muted{color:var(--mut)}
 .dlNote{margin:0 0 12px;font-size:13px;color:var(--fg2);line-height:1.5;
   border-left:2px solid var(--acc);padding-left:11px}
 
-/* So viele Kacheln nebeneinander, wie bei 220px Mindestbreite hineinpassen.
-   Im Fenster sind das zwei - bei vier Varianten also ein sauberes Zweiergeviert
-   statt drei und einer allein. Auf dem Handy eine Spalte. */
+/* As many tiles side by side as fit at a 220px minimum width.
+   In the window that is two - so with four variants a neat two-by-two
+   instead of three and one on its own. One column on a phone. */
 .dlPick{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
   gap:10px;margin:0 0 16px}
 .dlPick .pickOpt{padding:12px 14px;gap:4px}
@@ -343,8 +343,8 @@ button.icon.muted{color:var(--mut)}
 .dlPick .pickOpt span{font-size:12.5px;line-height:1.4}
 @media (max-width:560px){ .dlPick{grid-template-columns:1fr} }
 
-/* Die Empfehlung als kleine Marke im Kachelkopf. Die empfohlenen heben sich
-   farblich ab, die uebrigen bleiben still. */
+/* The recommendation as a small badge in the tile header. The recommended ones stand
+   out in colour, the rest stay quiet. */
 .dlBadge{font-style:normal;font-size:10px;font-weight:600;border-radius:999px;
   padding:2px 8px;color:var(--mut);border:1px solid var(--line2);background:var(--pan)}
 .dlBadge.on{color:var(--acc);border-color:var(--acc)}
@@ -352,24 +352,24 @@ button.icon.muted{color:var(--mut)}
 .dlPanel{border-top:1px solid var(--line2);padding-top:16px}
 .dlWhen{margin:0 0 14px;font-size:13px;color:var(--mut);line-height:1.55}
 
-/* Das Lesezeichen: Schritte und der Griff zum Hineinziehen. Er sieht bewusst
-   nicht wie ein Datei-Knopf aus - man klickt ihn nicht, man zieht ihn in die
-   Leiste. */
-.dlSchritte{margin:0 0 16px;padding-left:22px;font-size:14px;color:var(--fg2);line-height:1.7}
-.dlSchritte code{font-size:13px;background:var(--pan);border:1px solid var(--line2);
+/* The bookmark: steps and the handle to drag. It deliberately does
+   not look like a file button - you do not click it, you drag it into the
+   bar. */
+.dlSteps{margin:0 0 16px;padding-left:22px;font-size:14px;color:var(--fg2);line-height:1.7}
+.dlSteps code{font-size:13px;background:var(--pan);border:1px solid var(--line2);
   border-radius:6px;padding:2px 6px}
-.dlZiehen{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-.dlZiehen span{font-size:13px;color:var(--mut);line-height:1.5;flex:1;min-width:180px}
+.dlDrag{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.dlDrag span{font-size:13px;color:var(--mut);line-height:1.5;flex:1;min-width:180px}
 .dlMark{display:inline-block;cursor:grab;text-decoration:none;font-size:15px;
   font-weight:600;color:var(--onAcc);background:var(--acc);border-radius:999px;
   padding:10px 20px;border:1px solid var(--acc)}
 .dlMark:active{cursor:grabbing}
 .dlMark:hover{background:var(--accHi);border-color:var(--accHi)}
 
-/* Je Datei: Name als Knopf, daneben die Einordnung, darunter der Satz. Bei
-   schmalem Fenster rutscht die Einordnung unter den Namen, statt die Zeile
-   breiter zu machen als das Fenster; lange Namen wie start-agent-shell.command
-   duerfen zur Not mitten im Wort brechen. */
+/* Per file: name as a button, its category next to it, the sentence below. In a
+   narrow window the category slides under the name instead of making the line
+   wider than the window; long names like start-agent-shell.command
+   may break mid-word if they must. */
 .dlFile{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 10px;margin:0 0 14px}
 .dlFile:last-child{margin-bottom:0}
 .dlFile a{color:var(--acc);text-decoration:none;border:1px solid var(--line);
@@ -380,38 +380,38 @@ button.icon.muted{color:var(--mut)}
   border:1px solid var(--line2);border-radius:999px;padding:2px 8px}
 .dlFile p{flex:1 0 100%;margin:0;font-size:13px;color:var(--mut);line-height:1.55}
 
-/* Verweis nach draussen: gestrichelt und ohne Akzentfarbe, damit ihn niemand
-   fuer eine Datei haelt. */
+/* Link to the outside: dashed and without the accent colour, so nobody
+   mistakes it for a file. */
 .dlOut{margin-top:14px;padding-top:12px;border-top:1px solid var(--line2)}
 .dlOut a{color:var(--fg2);border-style:dashed}
 .dlOut a:hover{color:var(--acc);border-color:var(--edge2)}
 
-/* Am Handy wird das Fenster schmal - dann darf es innen nicht auch noch
-   grosszuegig sein, sonst bleibt fuer den Text nichts uebrig. */
+/* On a phone the window gets narrow - then it must not also be generous
+   inside, or there is no room left for the text. */
 @media (max-width:560px){
   .boardBox{padding:20px 18px 18px}
   .dlBox{padding:14px}
   .modalBox .boardRow #connectBtn{padding:11px 16px}
 }
 
-/* Namensabfrage: eine Zeile je Spieler, der Punkt zeigt die Spielerfarbe. */
+/* Name entry: one row per player, the dot shows the player colour. */
 .nameRow{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:13px;color:var(--mut)}
 .nameRow input{flex:1;font-size:15px;color:var(--fg)}
 .nameRow .who{width:12px;height:12px;border-radius:50%;flex:none}
 .nameRow .who.p0{background:var(--p0)}
 .nameRow .who.p1{background:var(--p1)}
-/* Spieler B waehlt in seiner Zeile zwischen lokalem Namen und Lobby-Code. */
+/* Player B picks between a local name and a lobby code in their row. */
 .nameRow select{background:var(--ink);color:var(--fg);border:1px solid var(--line);
   border-radius:var(--radS);padding:6px 8px;font-size:14px;flex:none}
 .nameRow .inlineGroup{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
 .nameRow .inlineGroup input{flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
   letter-spacing:.06em}
-/* Muss .modalBox button{width:100%} schlagen, sonst sprengt der Knopf die Zeile. */
+/* Has to beat .modalBox button{width:100%}, otherwise the button bursts the row. */
 .modalBox .nameRow .inlineGroup button{flex:none;width:auto;padding:6px 12px}
 .nameRow .hidden{display:none}
 
-/* Spielansicht fuer Laptops: Scheibe so gross wie die Fensterhoehe hergibt,
-   Spielerinfos links und rechts daneben. */
+/* Game view for laptops: the board as large as the window height allows,
+   player info to the left and right of it. */
 .playLayout{display:grid;grid-template-columns:minmax(170px,1fr) auto minmax(170px,1fr);
   gap:20px;align-items:start;justify-items:center}
 .playLayout .col{width:100%;display:flex;flex-direction:column;gap:10px;max-width:280px}
@@ -425,7 +425,7 @@ button.icon.muted{color:var(--mut)}
 .playLayout .dartbox b{font-size:20px}
 .playLayout .row{justify-content:center;margin-bottom:6px}
 .playLayout .hint{margin:0;font-size:11px}
-/* Der Hinweis steht hinter "X ist dran" und soll den Namen nicht ueberstrahlen. */
+/* The hint follows "X to throw" and must not outshine the name. */
 .byHand{color:var(--mut);font-weight:400}
 .playLayout .log{max-height:40vh;margin:0}
 .playLayout .pcard b{font-size:48px}
@@ -444,7 +444,7 @@ body.playing nav{padding:5px 12px}
 .pcard.p1 .fieldNums .num{color:var(--p1);border-color:rgba(var(--p1rgb),.35)}
 .fieldNums .num.empty{color:var(--dim)}
 
-/* Der aktive Spieler leuchtet – Karte, Zahl und (im Fightclub) die Feld-Kacheln. */
+/* The active player glows – card, number and (in Fight Club) the field tiles. */
 .pcard{--pc:var(--p0);--pcRGB:var(--p0rgb);transition:opacity .25s,background .25s}
 .pcard.p1{--pc:var(--p1);--pcRGB:var(--p1rgb)}
 .playLayout .pcard:not(.active){opacity:.6}
@@ -462,7 +462,7 @@ body.playing nav{padding:5px 12px}
   .pcard.active{animation:none;box-shadow:0 0 0 1px rgba(var(--pcRGB),.8),0 0 20px 3px rgba(var(--pcRGB),.35)}
 }
 
-/* Einstellungen vor dem Ausbullen – liegen mittig ueber der Scheibe. */
+/* Settings before the bull-off – centred over the board. */
 .setup{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;
   display:none;flex-direction:column;align-items:center;gap:12px;padding:26px 34px;border-radius:18px;
   background:var(--veil);border:1px solid var(--edge2);box-shadow:0 14px 44px var(--sh)}
@@ -473,8 +473,8 @@ body.playing nav{padding:5px 12px}
   padding:9px 22px;font-size:15px;margin-top:6px}
 .setup .go:hover{background:var(--accHi)}
 .setup .rules{margin:2px 0 0;font-size:12px;color:var(--mut);line-height:1.5;text-align:center;max-width:32em}
-/* Online stellt der Gastgeber ein. Der Gast bekommt statt der Felder einen Satz
-   - und die Ueberschrift bleibt stehen, damit man weiss, worauf man wartet. */
+/* Online the host sets things up. Instead of the fields the guest gets a sentence
+   - and the heading stays, so you know what you are waiting for. */
 .setup .waitHost{display:none;align-items:center;gap:9px;
   margin:2px 0 0;font-size:15px;color:var(--fg2)}
 .setup.waiting .opt,.setup.waiting .go{display:none}
@@ -482,7 +482,7 @@ body.playing nav{padding:5px 12px}
 .setup .waitHost::before{content:"";width:11px;height:11px;border-radius:50%;
   background:var(--warn);box-shadow:0 0 0 4px color-mix(in srgb,var(--warn) 22%,transparent)}
 
-/* Dasselbe klein am Ende der Knopfzeile, fuer das Spielende. */
+/* The same, small, at the end of the button row, for the end of the game. */
 .waitTag{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
 .waitTag.hidden{display:none}
 .waitTag::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--warn)}
@@ -493,8 +493,8 @@ body.playing nav{padding:5px 12px}
 .scorecard td.bad{color:var(--err)}
 .scorecard td.sum{color:var(--fg);font-weight:700}
 
-/* Golf-Scorecard: die Loecher stehen untereinander (zwei Neuner-Bloecke
-   nebeneinander), damit die Zahlen gross und gut lesbar bleiben. */
+/* Golf scorecard: the holes are stacked (two blocks of nine
+   side by side), so the numbers stay large and easy to read. */
 .scorecard.golfcard{font-size:16px;table-layout:fixed;margin-top:2px}
 .scorecard.golfcard th,.scorecard.golfcard td{border:0;padding:5px 2px;text-align:center;
   border-bottom:1px solid var(--line2)}
@@ -513,7 +513,7 @@ body.playing nav{padding:5px 12px}
 .scorecard.golfcard td.bad{color:var(--err)}
 .scorecard.golfcard td.gap,.scorecard.golfcard th.gap{width:14px;border-bottom:0}
 .scorecard.golfcard td.pad{border-bottom:0}
-/* Das laufende Loch liegt auf einem hellen Band. */
+/* The current hole sits on a light band. */
 .scorecard.golfcard td.now{background:var(--panHi);color:var(--fg)}
 .scorecard.golfcard td.h.now{color:var(--fg);font-weight:700;border-radius:6px 0 0 6px}
 .scorecard.golfcard td.nowEnd{border-radius:0 6px 6px 0}
@@ -521,9 +521,9 @@ body.playing nav{padding:5px 12px}
   padding-top:7px;font-size:18px}
 .scorecard.golfcard tr.tot td.h{font-size:12px;text-transform:uppercase;color:var(--mut)}
 .scorecard.golfcard tr.tot td.sum{color:var(--fg);font-weight:800}
-.scorecard.golfcard tr.tot td.ges{color:var(--fg)}
+.scorecard.golfcard tr.tot td.tot{color:var(--fg)}
 
-/* Regel-Fenster */
+/* Rules window */
 .modal{position:fixed;inset:0;background:var(--scrim);z-index:20;display:none;
   align-items:center;justify-content:center;padding:20px}
 .modal.show{display:flex}
@@ -537,8 +537,8 @@ body.playing nav{padding:5px 12px}
 .modalBox .modalRow button{width:auto;flex:1}
 .modalBox.wide{max-width:720px;width:min(92vw,720px)}
 
-/* Einstellungsfenster: je Gruppe eine Ueberschrift, darunter Zeile fuer Zeile
-   Beschriftung links, Eingabe rechts (.setRow). */
+/* Settings window: one heading per group, below it row by row
+   label on the left, input on the right (.setRow). */
 .setGroup{margin:0 0 18px}
 .setGroup h3{margin:0 0 4px;font-size:14px;letter-spacing:.4px;text-transform:uppercase;color:var(--mut)}
 .setGroup .hint{margin:0 0 8px;font-size:12px}
@@ -554,7 +554,7 @@ body.playing nav{padding:5px 12px}
 .setIn input[type=color]{width:44px;height:26px;padding:1px;border-radius:6px;background:var(--ink)}
 .setIn select{background:var(--ink);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
 
-/* Ton-Editor: je Signal eine aufklappbare Zeile (.cueBox) mit einer Notentabelle. */
+/* Sound editor: one expandable row per cue (.cueBox) with a note table. */
 .cueBox{border-bottom:1px solid var(--line2)}
 .cueBox summary{display:flex;align-items:center;justify-content:space-between;gap:10px;
   padding:6px 0;font-size:13px;cursor:pointer;list-style:none}
@@ -578,10 +578,10 @@ body.playing nav{padding:5px 12px}
   margin-bottom:14px;resize:vertical}
 .modalBox .hint{margin:0 0 10px}
 
-/* ---------- Lobby-Fenster ----------
-   Die Wahl oben (.pick) ist der Einstieg: zwei Kacheln, die gewaehlte traegt
-   .on. Darunter zeigt sich je nach Lage .ways (noch nicht verbunden) oder
-   .codeCard samt Statuszeile. Verdrahtet in core/players.js. */
+/* ---------- Lobby window ----------
+   The choice at the top (.pick) is the entry point: two tiles, the chosen one carries
+   .on. Below it, depending on the situation, .ways (not yet connected) or
+   .codeCard with its status line. Wired up in core/players.js. */
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 16px}
 .pickOpt{width:100%;text-align:left;display:grid;gap:4px;padding:12px 14px;
   border-radius:var(--rad);background:var(--ink);border:1px solid var(--line);
@@ -592,14 +592,14 @@ body.playing nav{padding:5px 12px}
 .pickOpt.on{border-color:var(--acc);background:var(--panHi);
   box-shadow:inset 0 0 0 1px var(--acc)}
 .pickOpt.on b{color:var(--acc)}
-/* Laeuft eine Lobby, ist die Wahl gesperrt – die gewaehlte soll trotzdem
-   lesbar bleiben, sonst sieht das Fenster kaputt aus. */
+/* While a lobby is running the choice is locked – the chosen one should still
+   be readable, otherwise the window looks broken. */
 .pickOpt:disabled{cursor:default}
 .pickOpt:disabled:not(.on){opacity:.45}
 
 .ways{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:4px 0 6px}
-/* Muss das allgemeine .hidden weiter oben schlagen – gleiche Staerke, und
-   diese Regel steht spaeter in der Datei. */
+/* Has to beat the general .hidden further up – same specificity, and
+   this rule comes later in the file. */
 .ways.hidden{display:none}
 .way{padding:12px 14px;border-radius:var(--rad);background:var(--ink);
   border:1px solid var(--line)}
@@ -614,7 +614,7 @@ body.playing nav{padding:5px 12px}
 .codeCard .lbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
 .codeCard b{font:600 30px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
   letter-spacing:.20em;color:var(--acc);
-  /* Der Code wird vorgelesen und abgetippt – er darf nicht umbrechen. */
+  /* The code is read aloud and typed in – it must not wrap. */
   white-space:nowrap;text-indent:.20em}
 .codeCard .codeBtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .modalBox .codeCard button{width:auto;font-size:13px;padding:5px 12px}
@@ -623,8 +623,8 @@ body.playing nav{padding:5px 12px}
   font-size:13px;color:var(--fg2)}
 
 /* ---------- Chat ----------
-   Liegt ueber allem in der unteren rechten Ecke und ist nur online da.
-   .chat.hidden = keine Lobby, .chat.open = Fenster aufgeklappt. */
+   Sits above everything in the bottom right corner and only exists online.
+   .chat.hidden = no lobby, .chat.open = window expanded. */
 .chat{position:fixed;z-index:30;
   right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));
   display:flex;flex-direction:column;align-items:flex-end;gap:10px}
@@ -633,11 +633,11 @@ body.playing nav{padding:5px 12px}
 .chatBubble{position:relative;width:54px;height:54px;padding:0;border-radius:50%;
   display:grid;place-items:center;background:var(--acc);border-color:var(--acc);
   color:var(--onAcc);box-shadow:0 10px 26px var(--sh)}
-/* Ungelesenes: ein Ring um die Blase, damit sie auch aus dem Augenwinkel
-   auffaellt – die Zahl allein ist waehrend eines Spiels zu klein. */
+/* Unread: a ring around the bubble so it catches the eye even from the corner
+   – the number alone is too small during a game. */
 .chatBubble.alert{box-shadow:0 10px 26px var(--sh),0 0 0 4px color-mix(in srgb,var(--err) 45%,transparent)}
 .chatBubble svg{grid-area:1/1;width:26px;height:26px;fill:currentColor}
-/* Zwei Zeichen uebereinander – offen zeigt das Kreuz, zu die Sprechblase. */
+/* Two icons stacked – open shows the cross, closed the speech bubble. */
 .chatBubble .ic2{opacity:0}
 .chat.open .chatBubble .ic1{opacity:0}
 .chat.open .chatBubble .ic2{opacity:1}
@@ -648,8 +648,8 @@ body.playing nav{padding:5px 12px}
   font:600 11px/20px system-ui,sans-serif;text-align:center}
 .chatBadge.hidden{display:none}
 
-/* Die aufpoppenden Nachrichten. Stehen ueber Blase und Fenster, sind aber weg,
-   sobald das Fenster offen ist – dann stehen sie ja drin. */
+/* The pop-up messages. They sit above the bubble and the window, but are gone
+   as soon as the window is open – then they are in it anyway. */
 .chatPops{display:flex;flex-direction:column;align-items:flex-end;gap:8px;
   width:min(84vw,330px)}
 .chat.open .chatPops{display:none}
@@ -660,15 +660,15 @@ body.playing nav{padding:5px 12px}
 .chatPop.p1{border-left-color:var(--p1)}
 .chatPop.p0 .cwho{color:var(--p0)}
 .chatPop.p1 .cwho{color:var(--p1)}
-/* Lange Nachrichten duerfen den Rand nicht sprengen – im Fenster steht sie ganz. */
+/* Long messages must not burst the edge – the window shows them in full. */
 .chatPop .ctext{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
   overflow:hidden;font-size:14px;color:var(--fg)}
 
-/* Das Fenster haengt ueber der Blase statt in der Spalte zu stehen. Mit
-   display:none liesse sich nur das Auftauchen zeigen, nicht das Verschwinden –
-   ein Element, das es nicht mehr gibt, kann nicht hinausfahren. So bleibt es
-   stehen und wird nur unsichtbar; die Spalte darunter merkt nichts davon.
-   64px = Blase (54) plus der Abstand (10). */
+/* The window hangs above the bubble instead of sitting in the column. With
+   display:none only the appearing could be animated, not the disappearing –
+   an element that no longer exists cannot slide out. So it stays
+   and only turns invisible; the column below notices nothing.
+   64px = bubble (54) plus the gap (10). */
 .chatPanel{position:absolute;right:0;bottom:64px;
   display:flex;flex-direction:column;
   width:min(84vw,330px);height:min(64vh,440px);
@@ -694,12 +694,12 @@ body.playing nav{padding:5px 12px}
 
 .chatForm{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
 .chatForm input{flex:1;min-width:0;
-  /* 16px, sonst zoomt iOS beim Hineintippen in die Seite hinein. */
+  /* 16px, otherwise iOS zooms into the page when you tap into it. */
   font-size:16px}
 .chatForm button{width:40px;padding:0;flex:none}
 
-/* Auf dem Handy nimmt das Fenster fast die Breite – darunter ist nichts mehr
-   lesbar, und die Sprechblase soll nicht neben dem Rand kleben. */
+/* On a phone the window takes almost the full width – anything narrower is
+   unreadable, and the speech bubble should not stick to the edge. */
 @media (max-width:520px){
   .pick,.ways{grid-template-columns:1fr}
   .way .hint{min-height:0}
@@ -707,22 +707,22 @@ body.playing nav{padding:5px 12px}
   .chatPanel{height:min(70vh,460px)}
 }
 
-/* ---------- Bewegung ----------
-   Alles hier ist Zierde: data-anim="off" (Einstellungsfenster) und ein System, das
-   wenig Bewegung moechte, stellen es am Ende dieses Abschnitts wieder still. */
+/* ---------- Motion ----------
+   Everything here is decoration: data-anim="off" (settings window) and a system that
+   wants little motion stop it again at the end of this section. */
 
-/* Der Farbschleier des Designs (--grad, am body) wandert langsam. */
+/* The theme's colour veil (--grad, on body) drifts slowly. */
 body{animation:drift 34s ease-in-out infinite}
 @keyframes drift{
   0%,100%{background-position:0% 0%}
   50%    {background-position:100% 60%}
 }
 
-/* Ansicht wechseln */
+/* Switching views */
 .view.enter{animation:viewIn .34s cubic-bezier(.2,.8,.3,1)}
 @keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
-/* Menuekacheln: kommen gestaffelt herein und heben sich unter dem Zeiger */
+/* Menu tiles: come in staggered and lift under the pointer */
 .cards .card{transition:transform .18s cubic-bezier(.2,.8,.3,1),box-shadow .18s,border-color .18s;
   background:var(--pan);border:1px solid var(--line);animation:cardIn .45s backwards}
 .cards .card:nth-child(1){animation-delay:.02s}
@@ -738,23 +738,23 @@ body{animation:drift 34s ease-in-out infinite}
 @keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
 
 /* ---------- Chat ----------
-   Alles hier haengt an der Ecke unten rechts: das Fenster waechst aus der Blase
-   heraus und faellt wieder in sie zurueck (transform-origin), die Zeichen auf
-   der Blase drehen sich ineinander, und Nachrichten kommen von der Seite, auf
-   der sie stehen. */
+   Everything here hangs off the bottom right corner: the window grows out of the
+   bubble and falls back into it (transform-origin), the icons on
+   the bubble turn into each other, and messages come in from the side
+   they sit on. */
 
-/* Das Fenster. Auf- und Zuklappen sind absichtlich verschieden schnell: beim
-   Oeffnen will man hin, beim Schliessen soll es nur aus dem Weg. */
+/* The window. Opening and closing are deliberately different speeds: when
+   opening you want to get there, when closing it should just get out of the way. */
 .chatPanel{transform:translateY(10px) scale(.94);transform-origin:100% 100%;
   transition:opacity .16s ease-in,transform .2s cubic-bezier(.4,0,1,1),visibility 0s .2s}
 .chat.open .chatPanel{transform:none;
   transition:opacity .16s ease-out,transform .3s cubic-bezier(.2,1.1,.35,1),visibility 0s}
-/* Der Inhalt kommt einen Wimpernschlag nach dem Rahmen – das laesst das Fenster
-   aufgehen statt nur erscheinen. */
+/* The content comes a blink after the frame – that makes the window
+   open up instead of just appearing. */
 .chat.open .chatHead,.chat.open .chatLog,.chat.open .chatForm{animation:chatIn .3s .06s backwards}
 @keyframes chatIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
-/* Die Blase: taucht auf, wenn man online geht, und dreht ihre Zeichen um. */
+/* The bubble: appears when you go online, and turns its icons around. */
 .chatBubble{animation:bubbleIn .4s cubic-bezier(.2,1.3,.4,1) backwards;
   transition:transform .18s cubic-bezier(.2,.9,.3,1),background .2s,border-color .2s,
              box-shadow .25s,color .2s}
@@ -766,12 +766,12 @@ body{animation:drift 34s ease-in-out infinite}
 .chat.open .chatBubble .ic1{transform:rotate(90deg) scale(.6)}
 .chat.open .chatBubble .ic2{transform:none}
 
-/* Ungelesenes: die Zahl springt herein, der Ring atmet langsam. */
+/* Unread: the number jumps in, the ring breathes slowly. */
 .chatBadge{animation:badgeIn .34s cubic-bezier(.2,1.6,.4,1)}
 @keyframes badgeIn{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}
-/* Der Ring liegt auf einem eigenen Pseudoelement. Laege er als box-shadow auf
-   der Blase selbst, wuerde er sich mit deren Auftauch-Animation um dieselbe
-   Eigenschaft streiten und die Blase poppte bei jeder Nachricht neu herein. */
+/* The ring sits on its own pseudo-element. If it were a box-shadow on
+   the bubble itself, it would fight the bubble's appear animation over the same
+   property, and the bubble would pop in again with every message. */
 .chatBubble::before{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none}
 .chatBubble.alert::before{animation:ring 2.4s .3s ease-in-out infinite}
 @keyframes ring{
@@ -779,38 +779,38 @@ body{animation:drift 34s ease-in-out infinite}
   50%    {box-shadow:0 0 0 9px color-mix(in srgb,var(--err) 0%,transparent)}
 }
 
-/* Nachrichten kommen von ihrer Seite herein, Systemzeilen von unten. */
+/* Messages come in from their own side, system lines from below. */
 .cmsg.fresh.them{animation:msgL .3s cubic-bezier(.2,.9,.3,1)}
 .cmsg.fresh.own{animation:msgR .3s cubic-bezier(.2,.9,.3,1)}
 .cnote.fresh{animation:chatIn .3s}
 @keyframes msgL{from{opacity:0;transform:translateX(-14px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes msgR{from{opacity:0;transform:translateX(14px) scale(.96)}to{opacity:1;transform:none}}
 
-/* Der Senden-Knopf schnippt den Pfeil weg. */
+/* The send button flicks the arrow away. */
 .chatForm button{transition:transform .16s cubic-bezier(.2,.9,.3,1),background .2s}
 .chatForm button:active:not(:disabled){transform:translateX(3px) scale(.92)}
 .chatForm input{transition:border-color .2s,box-shadow .2s}
 .chatForm input:focus{outline:none;border-color:var(--acc);
   box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
 
-/* Eine hereinkommende Nachricht faehrt von rechts herein und wieder hinaus. */
+/* An incoming message slides in from the right and out again. */
 .chatPop{animation:popIn .32s cubic-bezier(.2,1.1,.35,1);
   transition:transform .16s,box-shadow .2s}
 .chatPop.go{animation:popOut .24s ease-in forwards}
 @keyframes popIn{from{opacity:0;transform:translateX(26px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes popOut{to{opacity:0;transform:translateX(26px) scale(.94)}}
 
-/* "Warte auf Host": der Punkt atmet, damit man sieht, dass es weitergeht. */
+/* "Waiting for the host": the dot breathes so you can see things are still moving. */
 .setup.waiting .waitHost::before,.waitTag::before{animation:waitDot 1.8s ease-in-out infinite}
 @keyframes waitDot{0%,100%{opacity:1}50%{opacity:.35}}
 
-/* Knoepfe */
+/* Buttons */
 button{transition:transform .12s,background .18s,box-shadow .18s,border-color .18s}
 button:active:not(:disabled){transform:translateY(1px) scale(.98)}
-/* "weiter" ist die Hauptaktion – jede Spielansicht hat genau einen solchen Knopf. */
+/* "Next" is the main action – every game view has exactly one such button. */
 .row button[id$="End"]{background:var(--acc);border-color:var(--acc);color:var(--onAcc);font-weight:600}
 
-/* Einblendung ueber der Scheibe: kommt mit Schwung */
+/* Overlay above the board: comes in with a swing */
 .flash.show{animation:flashIn .42s cubic-bezier(.2,1.5,.4,1)}
 @keyframes flashIn{
   0%  {opacity:0;transform:translate(-50%,-50%) scale(.7)}
@@ -818,7 +818,7 @@ button:active:not(:disabled){transform:translateY(1px) scale(.98)}
   100%{opacity:1;transform:translate(-50%,-50%) scale(1)}
 }
 
-/* Ein frisch erkannter Pfeil (core/game.js setzt .pop auf das neue Feld) */
+/* A freshly detected dart (core/game.js sets .pop on the new box) */
 .dartbox{transition:border-color .2s,background .2s}
 .dartbox.pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{
@@ -827,7 +827,7 @@ button:active:not(:disabled){transform:translateY(1px) scale(.98)}
   100%{transform:scale(1);box-shadow:0 0 0 0 transparent}
 }
 
-/* Eine Zahl auf der Spielerkarte hat sich geaendert (core/game.js setzt .bump) */
+/* A number on the player card has changed (core/game.js sets .bump) */
 .bump{animation:bump .5s cubic-bezier(.2,1.5,.4,1)}
 @keyframes bump{
   0%  {transform:scale(1)}
@@ -835,29 +835,29 @@ button:active:not(:disabled){transform:translateY(1px) scale(.98)}
   100%{transform:scale(1)}
 }
 
-/* Fenster */
+/* Windows */
 .modal.show .modalBox{animation:boxIn .3s cubic-bezier(.2,.9,.3,1)}
 @keyframes boxIn{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
 .setup.show{animation:boxIn .3s cubic-bezier(.2,.9,.3,1)}
 
-/* Schriftzug schimmert – nur in den bunten Designs, "klassisch" bleibt schlicht. */
-[data-theme="neon"] .brand,[data-theme="sonne"] .brand,[data-theme="minze"] .brand{
+/* The wordmark shimmers – only in the colourful themes, "classic" stays plain. */
+[data-theme="neon"] .brand,[data-theme="sun"] .brand,[data-theme="mint"] .brand{
   background:linear-gradient(90deg,var(--p0),var(--acc),var(--p1),var(--acc),var(--p0));
   background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
   animation:shine 9s linear infinite}
 @keyframes shine{from{background-position:0% 0}to{background-position:300% 0}}
 
-/* Glas-Anmutung: die bunten Designs legen die Flaechen halbdurchsichtig uebereinander. */
+/* Glass look: the colourful themes layer the surfaces semi-transparently. */
 [data-theme="neon"] .pcard,[data-theme="neon"] .dartbox,[data-theme="neon"] .cards .card,
-[data-theme="sonne"] .pcard,[data-theme="sonne"] .dartbox,[data-theme="sonne"] .cards .card{
+[data-theme="sun"] .pcard,[data-theme="sun"] .dartbox,[data-theme="sun"] .cards .card{
   backdrop-filter:blur(7px)}
-[data-theme="neon"] nav,[data-theme="sonne"] nav{background:var(--pan);backdrop-filter:blur(10px)}
-[data-theme="minze"] .pcard,[data-theme="minze"] .cards .card,[data-theme="minze"] .dartbox{
+[data-theme="neon"] nav,[data-theme="sun"] nav{background:var(--pan);backdrop-filter:blur(10px)}
+[data-theme="mint"] .pcard,[data-theme="mint"] .cards .card,[data-theme="mint"] .dartbox{
   box-shadow:0 6px 18px var(--sh)}
-[data-theme="minze"] nav{background:var(--pan);box-shadow:0 2px 12px var(--sh)}
+[data-theme="mint"] nav{background:var(--pan);box-shadow:0 2px 12px var(--sh)}
 
-/* Heben unter dem Zeiger nur, wo es einen gibt - auf dem Handy bliebe der
-   Hover-Zustand nach dem Tippen sonst haengen. */
+/* Lift under the pointer only where there is one - on a phone the
+   hover state would otherwise stick after a tap. */
 @media (hover:hover) and (pointer:fine){
   .cards .card:hover .ic{opacity:.45;transform:translateY(-50%) scale(1.05)}
   .cards .card:hover{transform:translateY(-5px) scale(1.015);border-color:var(--acc);
@@ -870,7 +870,7 @@ button:active:not(:disabled){transform:translateY(1px) scale(.98)}
   button:hover:not(:disabled){transform:translateY(-1px)}
 }
 
-/* Stillstellen: Schalter im Einstellungsfenster und Systemwunsch. */
+/* Stopping it: the switch in the settings window and the system preference. */
 html[data-anim="off"] *,html[data-anim="off"] *::before,html[data-anim="off"] *::after{
   animation-duration:.001s!important;animation-iteration-count:1!important;
   transition-duration:.001s!important}

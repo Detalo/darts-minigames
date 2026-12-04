@@ -1,74 +1,76 @@
-/* Vorlage, die ein neuer Spielmodus ausfuellt. Der Knopf "Prompt" kopiert sie. */
-export const PROMPT_TEMPLATE = `Ich möchte meiner Darts-Plattform einen neuen Spielmodus hinzufügen.
+/* Template that a new game mode fills in. The "Prompt" button copies it. */
+export const PROMPT_TEMPLATE = `I want to add a new game mode to my darts platform.
 
-## Der Spielmodus
+## The game mode
 Name: <NAME>
-Idee in einem Satz: <WORUM GEHT ES>
-Spieler: 2 (Spieler A und B)
+The idea in one sentence: <WHAT IT IS ABOUT>
+Players: 2 (Player A and Player B)
 
-Ablauf:
-- <wie läuft eine Runde / Aufnahme ab>
-- <wie viele Pfeile, wie viele Runden, wann ist Spielerwechsel>
+How it plays:
+- <how a round / visit works>
+- <how many darts, how many rounds, when the players switch>
 
-Wertung:
-- <wie werden Treffer gewertet, was zählt, was nicht>
-- <Sonderfälle: Bull, Wurf daneben, Bust, Boni>
+Scoring:
+- <how hits are scored, what counts and what does not>
+- <special cases: Bull, missing the board, Bust, bonuses>
 
-Sieg: <wer gewinnt>
+Win: <who wins>
 
-Einstellbar vor dem Spiel: <z. B. Runden, Leben, Ziel – oder "nichts">
+Settings before the game: <e.g. rounds, lives, target – or "none">
 
-## Projekt (Stand kennen, nicht neu erfinden)
-Ordner: dieses Repository.
-Server: server.py (nur Python-Standardbibliothek, System-Python 3.9), hält per board.py
-die WebSocket-Verbindung zum Autodarts-Board und streamt den Zustand per SSE an /api/stream.
-Start: python3 server.py (Port 8080).
+## Project (learn what is there, do not reinvent it)
+Folder: this repository.
+Server: server.py (Python standard library only, system Python 3.9), keeps the
+WebSocket connection to the Autodarts board via board.py and streams the state via SSE to /api/stream.
+Start: python3 server.py (port 8080).
 
-Frontend sind ES-Module:
-  config.js        alle Einstellungen (Radien, Farben, Töne, Standardwerte je Modus)
-  core/settings.js Einstellungsfenster – zeigt Werte aus config.js zum Verstellen
-  core/theme.js    Designs (CSS-Tokens in style.css + Scheiben-/Spielerfarben)
-  core/            board.js (Scheibe, Geometrie, Zoom), sound.js, link.js (SSE),
-                   game.js (Basis aller Modi), layout.js (HTML-Erzeugung),
-                   area.js (Bausatz für Flächen-Spiele), players.js, icons.js
-  games/           ein Modul je Spielmodus + index.js als Liste
+The frontend is ES modules:
+  config.js        all settings (radii, colours, sounds, defaults per mode)
+  core/settings.js settings window – shows values from config.js for adjusting
+  core/theme.js    themes (CSS tokens in style.css + board and player colours)
+  core/            board.js (board, geometry, zoom), sound.js, link.js (SSE),
+                   game.js (base of all modes), layout.js (HTML generation),
+                   area.js (kit for area games), players.js, icons.js
+  games/           one module per game mode + index.js as the list
+                   (lockout.js, paint.js, conquest.js, callshot.js, golf.js,
+                   fight.js, finish.js, x01.js, boccia.js, tower.js)
 
-EIN NEUER MODUS IST GENAU EINE DATEI in games/ plus ein Eintrag in games/index.js.
-Kein HTML, kein CSS, keine Änderung an app/main.js – Menü-Kachel, Spielansicht,
-Setup-Panel, Spielerkarten, Wurf-Felder und Regeln entstehen aus der Beschreibung.
+A NEW MODE IS EXACTLY ONE FILE in games/ plus one entry in games/index.js.
+No HTML, no CSS, no change to app/main.js – the menu tile, game view,
+setup panel, player cards, dart boxes and rules are all built from the description.
 
-Aufbau der Datei (siehe games/golf.js oder games/fight.js als Vorlage):
+Structure of the file (see games/golf.js or games/fight.js as a template):
 
   import { defineGame, OTHER } from "../core/game.js";
   export default defineGame({
     id, title, blurb, rules: [...],
     setup: [{key, type:"select"|"check"|"number", label, options, def}],
-    stats: [{key, kind:"big"|"small"|"nums"}],     // Werte auf den Spielerkarten
-    side: {title, kind:"list"|"table"},            // Log/Tabelle daneben (optional)
-    newState(cfg)          eigene Startwerte; cfg kommt aus config.js GAME[id]
-    onStart(p)             Ausbullen entschieden (optional)
-    onTurnEnd(darts)       volle Kontrolle über die Aufnahme
-      ODER onTurn(darts) + onRound(turns, msg)   für "beide werfen, dann Auswertung"
-    onDart(t)              direkt nach einem erkannten Pfeil (optional)
+    stats: [{key, kind:"big"|"small"|"nums"}],     // values on the player cards
+    side: {title, kind:"list"|"table"},            // log/table beside the board (optional)
+    newState(cfg)          your own starting values; cfg comes from config.js GAME[id]
+    onStart(p)             bull-off decided (optional)
+    onTurnEnd(darts)       full control over the visit
+      OR onTurn(darts) + onRound(turns, msg)   for "both throw, then scoring"
+    onDart(t)              right after a detected dart (optional)
     phaseText(), turnText(), stat(p), box(t, i), paint(layer), sideHtml()
   });
 
-Stellschrauben gehören nach config.js; wer sie im Einstellungsfenster sehen will,
-trägt sie zusätzlich in GROUPS in core/settings.js ein (und liest sie im Spiel bei
-jedem Zugriff frisch, nicht einmal beim Laden in eine Konstante).
+Knobs belong in config.js; to show them in the settings window, also add them
+to GROUPS in core/settings.js (and read them fresh in the game on every
+access, not once on load into a constant).
 
-Die Basis erledigt schon: Setup-Panel einlesen, Ausbullen, Pfeile aus dem Strom,
-Takeout erkennt das Aufnahmeende, manuelles Setzen/Verschieben per Klick, Zoom auf
-den Treffer, Töne, Einblendungen (this.flash / this.next / this.finish), Spielernamen,
-Sieger-Ermittlung (this.leader / this.winnerText / this.versus) und den Knopf
-"zurück" (sichert vor jeder Wertung den ganzen Stand und legt die Pfeile
-zur Korrektur zurück – funktioniert ohne Zutun, solange der Spielstand nur in
-this.g steht und nicht heimlich woanders).
+The base already handles: reading the setup panel, the bull-off, darts from the stream,
+detecting the end of a visit on takeout, placing/moving darts by hand with a click,
+zooming on the hit, sounds, overlays (this.flash / this.next / this.finish), player names,
+determining the winner (this.leader / this.winnerText / this.versus) and the "Undo"
+button (it saves the whole state before every scoring step and puts the darts
+back for correction – works without extra effort as long as the game state lives
+only in this.g and not secretly somewhere else).
 
-Hilfsmittel: scoreOf, nameOf, segOf, coordsOf, distTo, radius, onBoard, mm,
-segmentAt, wedge, numberWedge, hitMarker, link aus core/board.js;
-play("hit"|"turn"|"win"|"hurt"|"heal"|"miss") aus core/sound.js.
-Neue Zahlen und Farben gehören nach config.js, nicht in den Spielcode.
+Helpers: scoreOf, nameOf, segOf, coordsOf, distTo, radius, onBoard, mm,
+segmentAt, wedge, numberWedge, hitMarker, link from core/board.js;
+play("hit"|"turn"|"win"|"hurt"|"heal"|"miss") from core/sound.js.
+New numbers and colours belong in config.js, not in the game code.
 
-Bitte das Spiel fertig umsetzen, im Browser gegen simulierte Würfe testen und
-mir am Ende sagen, welche Regelentscheidungen du selbst getroffen hast.`;
+Please implement the game completely, test it in the browser against simulated throws,
+and tell me at the end which rule decisions you made yourself.`;

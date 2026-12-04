@@ -1,44 +1,43 @@
-/* Online-Lobby: zwei Browser teilen sich eine Partie.
+/* Online lobby: two browsers share one game.
 
-   Jeder wirft dabei auf sein eigenes Autodarts-Board – die Verbindung dorthin
-   (core/link.js) bleibt unveraendert. Geteilt wird der Spielstand und der Chat
-   (core/chat.js); beides laeuft ueber denselben Strom.
+   Each player throws at their own Autodarts board – the connection to it
+   (core/link.js) stays unchanged. What is shared is the game state and the chat
+   (core/chat.js); both run over the same stream.
 
-   ------------------------------------------------------------ Das Verfahren --
-   Uebertragen wird nicht "wer hat was geworfen", sondern der komplette
-   Spielzustand. Der Grund steht in core/game.js: this.g haelt den ganzen Stand
-   und wird fuer "Aufnahme zurueck" ohnehin schon geklont – er ist also
-   vollstaendig serialisierbar. Wuerden stattdessen nur die Wuerfe uebertragen
-   und beide Seiten rechneten selbst weiter, liefen sie auseinander, sobald ein
-   Modus wuerfelt (Sperrzahl, Fightclub, Turmverteidigung und drei weitere tun
-   das) oder die Einstellungen der beiden Browser sich unterscheiden.
+   ------------------------------------------------------------ The approach --
+   What is sent is not "who threw what" but the complete game state. The
+   reason is in core/game.js: this.g holds the whole state and is cloned for
+   "Undo" anyway – so it is fully serialisable. If only the throws were sent
+   and both sides kept calculating on their own, they would drift apart as soon
+   as a mode rolls dice (Lockout, Fight Club, Tower Defence and three more
+   do) or the settings of the two browsers differ.
 
-   Es sendet immer genau die Seite, die gerade wirft ("am Zug"). Die andere
-   uebernimmt, was ankommt, und ignoriert solange ihr eigenes Board. Wechselt
-   der Werfer, wechselt mit dem naechsten Zustand auch, wer sendet – beide
-   lesen denselben Wert aus g, darum sind sie sich darueber immer einig.
+   Only the side that is currently throwing ("to throw") sends. The other one
+   takes what arrives and ignores its own board meanwhile. When the thrower
+   changes, the sender changes with the next state too – both read the same
+   value from g, so they always agree on it.
 
-   Gastgeber ist Spieler 0, wer beitritt ist Spieler 1.
+   The host is player 0, whoever joins is player 1.
 
-   ------------------------------------------------- Neuladen mitten im Spiel --
-   Ein F5 darf die Partie nicht kosten. Dafuer arbeiten drei Dinge zusammen:
+   ------------------------------------------------- Reloading mid-game --
+   An F5 must not cost the game. Three things work together for that:
 
-     * Rolle und Code liegen im localStorage und werden **nur** von leave()
-       geloescht. Frueher raeumte open() ueber leave() auf und schrieb beim
-       Wiederherstellen nichts zurueck – die Lobby ueberlebte dann genau ein
-       Neuladen, beim zweiten stand man ohne alles da.
-     * Die eigene Kennung liegt in der sessionStorage. Sie ueberlebt damit das
-       Neuladen (sonst haelt man die eigenen Nachrichten fuer fremde), gilt aber
-       je Tab – zwei Tabs sind zwei Spieler.
-     * Der Server hebt den letzten Stand und den Chatverlauf auf und liefert sie
-       beim Verbinden mit replay=true nach. Nachgeliefertes darf auch von einem
-       selbst sein; doppelt Zugestelltes faengt die laufende Nummer ab. */
+     * Role and code live in localStorage and are deleted **only** by
+       leave(). open() used to clean up via leave() and wrote nothing back
+       on restore – the lobby then survived exactly one reload, and on the
+       second you were left with nothing.
+     * Your own ID lives in sessionStorage. It survives the reload
+       (otherwise you would take your own messages for someone else's), but
+       applies per tab – two tabs are two players.
+     * The server keeps the last state and the chat history and sends them
+       again on connect with replay=true. Replayed messages may also be your
+       own; duplicates are caught by the sequence number. */
 
 const SEND_URL = "/api/lobby/send";
 const STORE = "darts.lobby";
 const ME_KEY = "darts.me";
 
-/* Ohne verwechselbare Zeichen – der Code wird vorgelesen und abgetippt. */
+/* Without easily confused characters – the code is read aloud and typed in. */
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 let mode = "off";      // "off" | "host" | "guest"
@@ -46,7 +45,7 @@ let code = "";
 let peers = 0;
 let es = null;
 let gen = 0;
-let lastSeq = 0;       // hoechste gesehene laufende Nummer dieser Lobby
+let lastSeq = 0;       // highest sequence number seen in this lobby
 
 function rnd(n) {
   const r = new Uint32Array(n);
@@ -55,17 +54,17 @@ function rnd(n) {
   return Array.from(r, (v) => ALPHABET[v % ALPHABET.length]).join("");
 }
 
-/* Eigene Kennung, damit die eigene Nachricht im Strom erkannt und uebersprungen
-   werden kann – der Server verteilt an alle, auch an den Absender. In der
-   sessionStorage, damit ein Neuladen dieselbe Kennung behaelt. */
+/* Your own ID, so your own message can be recognised in the stream and
+   skipped – the server sends to everyone, including the sender. Kept in
+   sessionStorage so a reload keeps the same ID. */
 const me = (() => {
   try {
     const v = sessionStorage.getItem(ME_KEY);
     if (v) return v;
-    const neu = rnd(12);
-    sessionStorage.setItem(ME_KEY, neu);
-    return neu;
-  } catch (e) { return rnd(12); }      // privater Modus: dann eben je Laden neu
+    const fresh = rnd(12);
+    sessionStorage.setItem(ME_KEY, fresh);
+    return fresh;
+  } catch (e) { return rnd(12); }      // private mode: then a new one per load
 })();
 
 const msgSubs = [];
@@ -86,7 +85,7 @@ export function validCode(c) {
   return /^[A-Z0-9]{6,16}$/.test(String(c || "").trim().toUpperCase());
 }
 
-/* Gemerkt wird Rolle und Code. */
+/* Role and code are remembered. */
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; }
 }
@@ -94,14 +93,14 @@ function remember(kind, c) {
   try {
     if (kind === "off") localStorage.removeItem(STORE);
     else localStorage.setItem(STORE, JSON.stringify({ mode: kind, code: c }));
-  } catch (e) { /* voll / privat */ }
+  } catch (e) { /* full / private mode */ }
 }
 
 export function savedCode() { return load().code || ""; }
 
-/* Beim Laden der Seite aufrufen: war man in einer Lobby, wieder hinein.
-   Der Eintrag bleibt dabei stehen – auch das zweite und dritte Neuladen
-   findet noch zurueck. */
+/* Call on page load: if you were in a lobby, go back in.
+   The entry stays – the second and third reload still find their
+   way back too. */
 export function restore() {
   const v = load();
   if (v.mode === "host" || v.mode === "guest") {
@@ -109,14 +108,14 @@ export function restore() {
   }
 }
 
-/* ---------- Verbinden ---------- */
+/* ---------- Connecting ---------- */
 
 export function host(c) { open("host", c || savedCode() || newCode()); }
 export function join(c) { open("guest", c); }
 
 function open(kind, c) {
   const clean = String(c || "").trim().toUpperCase();
-  if (!validCode(clean)) throw new Error("Der Code braucht 6 bis 16 Zeichen – nur Buchstaben und Ziffern.");
+  if (!validCode(clean)) throw new Error("The code needs 6 to 16 characters – letters and digits only.");
   close();
   mode = kind;
   code = clean;
@@ -130,23 +129,23 @@ function open(kind, c) {
     let d;
     try { d = JSON.parse(ev.data); } catch (e) { return; }
 
-    // Anwesenheit: der Server meldet sie von sich aus, sobald jemand kommt oder
-    // geht. Frueher erfuhr der Gastgeber erst beim naechsten Wurf, dass sein
-    // Mitspieler ueberhaupt da ist.
+    // Presence: the server reports it on its own as soon as someone comes or
+    // goes. The host used to learn only on the next throw that the other
+    // player was there at all.
     if (d.hello || d.presence) { peers = d.peers || 0; return announce(); }
 
-    // Doppelt Zugestelltes abfangen: reisst der SSE-Strom ab, verbindet der
-    // Browser von selbst neu und bekommt den Verlauf ein zweites Mal.
+    // Catch duplicates: if the SSE stream drops, the browser reconnects
+    // by itself and gets the history a second time.
     if (typeof d.seq === "number") {
       if (d.seq <= lastSeq) return;
       lastSeq = d.seq;
     }
     if (!d.payload) return;
 
-    // Das eigene Echo eines Spielstands ist wertlos – nachgeliefertes dagegen
-    // nicht: nach einem Neuladen ist genau das der eigene, verlorene Stand.
-    // Chatzeilen kommen immer durch, auch die eigenen: so steht im Fenster,
-    // was der Server wirklich angenommen hat.
+    // The echo of your own game state is worthless – a replayed one is
+    // not: after a reload it is exactly your own lost state.
+    // Chat lines always get through, your own too: that way the window shows
+    // what the server really accepted.
     const own = d.from === me;
     if (own && !d.replay && d.payload.kind !== "chat") return;
     const msg = Object.assign({}, d.payload, { own, replay: !!d.replay });
@@ -156,28 +155,28 @@ function open(kind, c) {
   announce();
 }
 
-/* Verbindung trennen, ohne die gemerkte Rolle anzufassen. */
+/* Disconnect without touching the remembered role. */
 function close() {
   gen += 1;
   if (es) { es.close(); es = null; }
   mode = "off"; code = ""; peers = 0; lastSeq = 0;
 }
 
-/* Die Lobby wirklich verlassen – erst hier faellt der Eintrag im Browser weg. */
+/* Really leave the lobby – only here is the entry in the browser removed. */
 export function leave() {
   remember("off");
   close();
   announce();
 }
 
-/* ---------- Senden ---------- */
+/* ---------- Sending ---------- */
 
 let busy = false;
 let queued = null;
 
-/* Spielstand: nur eine Anfrage gleichzeitig; was waehrenddessen anfaellt,
-   ersetzt die wartende – es zaehlt immer nur der neueste Stand, nicht die
-   Historie. */
+/* Game state: only one request at a time; anything that comes up meanwhile
+   replaces the waiting one – only the newest state counts, not the
+   history. */
 export function send(payload) {
   if (!isOnline()) return;
   queued = payload;
@@ -195,10 +194,10 @@ async function flush() {
   if (queued) flush();
 }
 
-/* Alles ausser dem Spielstand: hier darf nichts verschluckt werden, jede
-   Nachricht muss raus. Darum eine echte Warteschlange statt "der neueste
-   gewinnt" – und getrennt vom Spielstand, sonst wuerfe eine Chatzeile den
-   wartenden Stand weg (oder umgekehrt). */
+/* Everything except the game state: nothing may be swallowed here, every
+   message has to go out. Hence a real queue instead of "the newest
+   wins" – and separate from the game state, otherwise a chat line would throw
+   away the waiting state (or the other way round). */
 const outQueue = [];
 let outBusy = false;
 
@@ -232,5 +231,5 @@ async function post(payload) {
       peers = d.peers;
       announce();
     }
-  } catch (e) { /* naechster Versuch kommt mit dem naechsten Stand */ }
+  } catch (e) { /* the next attempt comes with the next state */ }
 }

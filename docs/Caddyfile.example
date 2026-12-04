@@ -1,0 +1,19 @@
+# Example for option 4 from CONNECTING.md: TLS in front of the Autodarts Board Manager.
+#
+# Runs on the home network, next to or on the Autodarts computer. Caddy gets the
+# certificate via DNS-01, so nothing needs to be reachable from outside.
+#
+#   caddy run --config Caddyfile.example
+#
+# Requirements: an A record board.yourdomain.com -> local IP of the board,
+# and a Caddy build with the DNS module for your provider.
+
+board.yourdomain.com {
+	tls {
+		dns <your-dns-provider> <api-token>
+	}
+
+	# The Board Manager allows any origin by itself; if you want to narrow that
+	# down, set it here rather than on the board.
+	reverse_proxy 192.168.0.10:3180
+}

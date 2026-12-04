@@ -1,6 +1,6 @@
-/* Toene – alle Signale stehen in config.js unter SOUND.cues.
-   play("turn") spielt ein Signal, toggle() schaltet den Ton um.
-   SOUND.volume (Einstellungsfenster) regelt alle Signale gemeinsam. */
+/* Sounds – every cue is in config.js under SOUND.cues.
+   play("turn") plays a cue, toggle() switches sound on or off.
+   SOUND.volume (settings window) controls all cues together. */
 import { SOUND } from "../config.js";
 
 let ac = null;
@@ -21,7 +21,7 @@ function ctx() {
   return ac;
 }
 
-/* Ein Signal aus SOUND.cues abspielen. */
+/* Play a cue from SOUND.cues. */
 export function play(cue) {
   const notes = SOUND.cues[cue];
   const master = SOUND.volume ?? 1;
@@ -34,7 +34,7 @@ export function play(cue) {
       osc.type = type;
       osc.frequency.setValueAtTime(freq, t);
       if (glide) osc.frequency.exponentialRampToValueAtTime(glide, t + dur);
-      if (vib) {                                   // letzter Ton eiert (Tuba)
+      if (vib) {                                   // the last note wobbles (tuba)
         const lfo = a.createOscillator(), amp = a.createGain();
         lfo.frequency.value = 6; amp.gain.value = 4;
         lfo.connect(amp).connect(osc.frequency);
@@ -46,5 +46,5 @@ export function play(cue) {
       osc.connect(gain).connect(a.destination);
       osc.start(t); osc.stop(t + dur + 0.02);
     });
-  } catch (e) { /* Audio nicht verfuegbar – egal */ }
+  } catch (e) { /* audio not available – never mind */ }
 }

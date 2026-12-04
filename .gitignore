@@ -1,5 +1,5 @@
 .DS_Store
 .darts-minigames-code
-.bau-windows/
+.build-windows/
 darts-minigames-agent-windows.zip
 __pycache__/

@@ -1,56 +1,55 @@
-/* Finish-Duell – Checkout-Training zu zweit.
+/* Finish Duel – checkout practice for two.
 
-   Beide Spieler bekommen in jeder Runde DIESELBE Restzahl und haben je eine
-   Aufnahme, um sie auszumachen (genau auf null, letzter Pfeil ein Doppel,
-   Bullseye zaehlt als Doppel). Punkte gibt es gemessen an der Vorgabe der
-   Zahl – also daran, wie wenige Pfeile sie ueberhaupt braucht. Wer daneben
-   liegt, sieht am Ende der Runde den Weg, den die Finish-Tabelle
-   vorgeschlagen haette.
+   Each round both players get the SAME score to check out and one visit
+   each to do it (exactly to zero, last dart a double, Bullseye counts as a
+   double). Points are measured against the par of the number – that is,
+   how few darts it needs at all. Whoever misses sees, at the end of the
+   round, the route the checkout table would have suggested.
 
-   Warum als Training: das Finish entscheidet echte Spiele, wird aber im
-   normalen 501 kaum geuebt (man kommt pro Leg ein- bis zweimal hin). Hier ist
-   jede Aufnahme ein Finishversuch – mit Vorlegepfeil auf die Trebles und
-   Doppel unter Druck. Weil beide dieselbe Zahl bekommen, ist der Vergleich
-   fair, und die Trainingskarte neben der Scheibe zeigt hinterher genau,
-   welche Zahlen sitzen und welche nicht.
+   Why as practice: the finish decides real games but hardly gets practised
+   in a normal 501 (you get there once or twice per leg). Here every visit
+   is a checkout attempt – with setup darts at the trebles and doubles under
+   pressure. Because both get the same number the comparison is fair, and the
+   practice card next to the board shows afterwards exactly which numbers
+   you have nailed and which you have not.
 
-   Muster A: waehrend der Aufnahme wird nichts in this.g geschrieben, alles
-   laeuft ueber die reine Funktion attempt(darts, rest). Die neue Zielzahl
-   wird nur zwischen den Runden ausgelost (onStart/onRound), nie waehrend
-   einer Aufnahme – so bleibt die Vorschau frei von Zufall. */
+   Pattern A: nothing is written to this.g during a visit; everything goes
+   through the pure function attempt(darts, rest). The new target is only
+   drawn between rounds (onStart/onRound), never during a visit – so the
+   preview stays free of randomness. */
 import { defineGame, OTHER } from "../core/game.js";
 import { ORDER, R, bedWedge, nameOf, pt, scoreOf, segOf } from "../core/board.js";
 import { esc, svg } from "../core/dom.js";
 import { play } from "../core/sound.js";
 import { GAME, UI } from "../config.js";
 
-/* ---------- Finish-Bereiche ----------
-   Welche Restzahlen ausgelost werden. 2–40 ist reines Doppeltraining,
-   41–98 die Alltagsstrecke (Vorlegen + Doppel), ab 99 wird es dreipfeilig. */
+/* ---------- Finish ranges ----------
+   Which scores get drawn. 2–40 is pure doubles practice, 41–98 the everyday
+   range (setup + double), from 99 on it takes three darts. */
 const RANGES = {
-  doppel:   { label: "Doppel (2–40)", min: 2, max: 40 },
+  doubles:  { label: "Doubles (2–40)", min: 2, max: 40 },
   standard: { label: "Standard (41–98)", min: 41, max: 98 },
-  gross:    { label: "Gross (99–170)", min: 99, max: 170 },
-  gemischt: { label: "Gemischt (2–170)", min: 2, max: 170 },
+  big:      { label: "Big (99–170)", min: 99, max: 170 },
+  mixed:    { label: "Mixed (2–170)", min: 2, max: 170 },
 };
-/* Mit drei Pfeilen nicht zu schaffen – kommt als Zielzahl nicht vor. */
+/* Cannot be done with three darts – never drawn as a target. */
 const BOGEY = [159, 162, 163, 165, 166, 168, 169];
 
-/* ---------- Finish-Wege ----------
-   Der vorgeschlagene Weg entsteht wie in der gedruckten Finish-Tabelle:
-   zuerst ein moeglichst beliebtes Doppel stehen lassen, dann mit moeglichst
-   hohem Pfeil dorthin vorlegen. Reine Funktionen ohne Zustand. */
+/* ---------- Checkout routes ----------
+   The suggested route is built like a printed checkout table: first leave
+   the most popular double possible, then set it up with the highest dart
+   possible. Pure functions without state. */
 const DOUBLE_PREF = [16, 20, 8, 12, 10, 4, 18, 2, 14, 6, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1];
-const SETUP = [];                             // Vorlegepfeile, von hoch nach niedrig
+const SETUP = [];                             // setup darts, from high to low
 for (let n = 20; n >= 1; n--) SETUP.push({ name: "T" + n, value: 3 * n });
 SETUP.push({ name: "SB", value: 25 });
 for (let n = 20; n >= 1; n--) SETUP.push({ name: "S" + n, value: n });
-const ALL = SETUP.slice();                    // dazu die Doppel – nur fuer die Notsuche
+const ALL = SETUP.slice();                    // plus the doubles – only for the fallback search
 for (let n = 20; n >= 1; n--) ALL.push({ name: "D" + n, value: 2 * n });
 ALL.push({ name: "DB", value: 50 });
 
-/* Der naheliegende Vorlegepfeil fuer genau diesen Wert – oder nichts.
-   Bewusst ohne Doppel: auf ein Doppel legt niemand freiwillig vor. */
+/* The obvious setup dart for exactly this value – or nothing.
+   Deliberately without doubles: nobody sets up on a double by choice. */
 function dartFor(v) {
   if (v <= 0) return null;
   if (v === 50) return "DB";
@@ -60,29 +59,29 @@ function dartFor(v) {
   return null;
 }
 
-/* Der schoene Weg: bevorzugtes Doppel stehen lassen, hoch vorlegen. */
+/* The nice route: leave a preferred double, set it up high. */
 function nice(n, darts) {
   if (n < 2 || darts < 1) return null;
   if (n === 50) return ["DB"];
   if (n <= 40 && n % 2 === 0) return ["D" + n / 2];
   if (darts < 2) return null;
-  for (const d of DOUBLE_PREF) {              // zwei Pfeile: Doppel d stehen lassen
+  for (const d of DOUBLE_PREF) {              // two darts: leave double d
     const s = dartFor(n - 2 * d);
     if (s) return [s, "D" + d];
   }
-  const bull = dartFor(n - 50);               // Bullseye als Abschluss
+  const bull = dartFor(n - 50);               // Bullseye to finish
   if (bull) return [bull, "DB"];
   if (darts < 3) return null;
-  for (const f of SETUP) {                    // drei Pfeile: hoch vorlegen
+  for (const f of SETUP) {                    // three darts: set up high
     const rest = nice(n - f.value, darts - 1);
     if (rest) return [f.name, ...rest];
   }
   return null;
 }
 
-/* Vollstaendige Suche als Netz darunter: findet jeden Weg, den es gibt –
-   auch die krummen, die "nice" aus Geschmacksgruenden auslaesst. Damit ist
-   route() zugleich die verlaessliche Antwort auf "geht das ueberhaupt noch?". */
+/* Exhaustive search as a safety net: finds every route there is – including
+   the odd ones "nice" leaves out for taste. That also makes route() the
+   reliable answer to "can this still be done at all?". */
 function any(n, darts) {
   if (n < 2 || darts < 1) return null;
   if (n === 50) return ["DB"];
@@ -97,10 +96,10 @@ function any(n, darts) {
 
 function route(n, darts = 3) { return nice(n, darts) || any(n, darts); }
 
-/* Die Vorgabe je Zahl wird bei jeder Anzeige gebraucht – einmal rechnen reicht. */
+/* The par per number is needed on every render – computing it once is enough. */
 const PAR = {};
 
-/* "T20" -> [20, 3], "DB" -> [25, 2] – fuer die Markierung auf der Scheibe. */
+/* "T20" -> [20, 3], "DB" -> [25, 2] – for the highlight on the board. */
 function partsOfName(name) {
   if (name === "DB") return [25, 2];
   if (name === "SB") return [25, 1];
@@ -109,34 +108,34 @@ function partsOfName(name) {
 
 export default defineGame({
   id: "finish",
-  title: "Finish-Duell",
+  title: "Finish Duel",
   icon: "checkered",
-  group: "klassisch",
-  blurb: "Checkout-Training: beide bekommen dieselbe Restzahl und eine Aufnahme, um sie auszumachen – je näher an der Vorgabe, desto mehr Punkte.",
+  group: "classic",
+  blurb: "Checkout practice: both get the same score and one visit to check it out – the closer to par, the more points.",
   rules: [
-    "Jede Runde wird eine Restzahl ausgelost – beide Spieler bekommen dieselbe.",
-    "Jeder hat eine Aufnahme (drei Pfeile), um sie auszumachen: genau auf null, der letzte Pfeil muss ein Doppel sein (Bullseye zählt als Doppel).",
-    "Überworfen (unter null, genau 1 oder null ohne Doppel): der Versuch ist vorbei, die restlichen Pfeile verfallen.",
-    "Jede Zahl hat eine Vorgabe: so wenige Pfeile, wie sie mindestens braucht (40 = ein Pfeil, 76 = zwei, 141 = drei).",
-    "Punkte: ausgemacht in der Vorgabe 3, ein Pfeil mehr 2, zwei mehr 1 – nicht ausgemacht 0.",
-    "Wer fertig ist, nimmt die Pfeile ab; nicht geworfene Pfeile kosten nichts.",
-    "Der Anwurf wechselt jede Runde, damit niemand immer als Zweiter sieht, wie es geht.",
-    "Am Ende jeder Runde zeigt die Meldung den Weg aus der Finish-Tabelle – der ist Teil des Trainings.",
-    "Der vorgeschlagene Weg steht auf Wunsch schon während der Aufnahme auf der Scheibe (abschaltbar, dann ist es eine Prüfung).",
-    "Nach der letzten Runde gewinnt, wer mehr Punkte hat. Die Trainingskarte zeigt jede Zahl mit Ergebnis.",
+    "Each round a score is drawn – both players get the same one.",
+    "Each player has one visit (three darts) to check it out: exactly to zero, and the last dart must be a double (Bullseye counts as a double).",
+    "Bust (below zero, exactly 1 or zero without a double): the attempt is over and the remaining darts are lost.",
+    "Each number has a par: the fewest darts it needs (40 = one dart, 76 = two, 141 = three).",
+    "Points: checked out on par 3, one dart over 2, two over 1 – not checked out 0.",
+    "Once you are done, take your darts out; darts not thrown cost nothing.",
+    "The first throw alternates every round, so nobody always gets to go second and watch how it is done.",
+    "At the end of each round the message shows the route from the checkout table – that is part of the practice.",
+    "If you like, the suggested route is shown on the board during the visit (switch it off and it becomes a test).",
+    "After the last round, most points wins. The practice card lists every number with its result.",
   ],
   setup: [
-    { key: "rounds", type: "select", label: "Runden", options: [5, 10, 15, 20], def: GAME.finish.rounds },
-    { key: "range", type: "select", label: "Finish-Bereich",
+    { key: "rounds", type: "select", label: "Rounds", options: [5, 10, 15, 20], def: GAME.finish.rounds },
+    { key: "range", type: "select", label: "Finish range",
       options: Object.entries(RANGES).map(([k, r]) => [k, r.label]), def: GAME.finish.range },
-    { key: "hint", type: "check", label: "Weg auf der Scheibe vorschlagen", def: GAME.finish.hint },
+    { key: "hint", type: "check", label: "Suggest the route on the board", def: GAME.finish.hint },
   ],
   stats: [
     { key: "rest", kind: "big", init: "–", color: true },
-    { key: "pts", kind: "small", init: "0 Punkte" },
+    { key: "pts", kind: "small", init: "0 points" },
     { key: "rate", kind: "small", init: "–" },
   ],
-  side: { title: "Trainingskarte", kind: "table" },
+  side: { title: "Practice card", kind: "table" },
 
   newState() {
     return { target: null, round: 1, pts: [0, 0], hits: [0, 0], tries: [0, 0],
@@ -144,11 +143,11 @@ export default defineGame({
   },
 
   onStart() { this.newRound(); },
-  startNote() { return `${this.g.rounds} Finishes · ${RANGES[this.g.range].label}`; },
+  startNote() { return `${this.g.rounds} Finishes · ${(RANGES[this.g.range] || RANGES.standard).label}`; },
 
-  /* ---------- Runde vorbereiten ----------
-     Die Zufallszahl faellt genau hier – zwischen den Aufnahmen, nie waehrend
-     einer (sonst wuerde jede Anzeige neu wuerfeln, siehe Muster B). */
+  /* ---------- Prepare the round ----------
+     The random number is drawn right here – between visits, never during one
+     (otherwise every render would roll again, see pattern B). */
   newRound() {
     const g = this.g;
     g.target = this.pickTarget(g.target);
@@ -168,9 +167,9 @@ export default defineGame({
     return n;
   },
 
-  /* ---------- Wertung ----------
-     Reine Funktion: eine Aufnahme auf den Rest anwenden. Liefert Reststand,
-     gebrauchte Pfeile, Punkte und je Pfeil ein Ergebnis fuer die Wurf-Felder. */
+  /* ---------- Scoring ----------
+     Pure function: apply a visit to the remaining score. Returns the score
+     left, darts used, points and a result per dart for the dart boxes. */
   attempt(darts, start) {
     let rest = start, used = 0, out = false, bust = false;
     const marks = [];
@@ -181,7 +180,7 @@ export default defineGame({
       if (r === 0 && (segOf(t).multiplier || 0) === 2) {
         rest = 0; out = true;
         marks.push({ kind: "out", rest: 0 });
-      } else if (r < 2) {                      // unter null, genau 1 oder null ohne Doppel
+      } else if (r < 2) {                      // below zero, exactly 1 or zero without a double
         bust = true;
         marks.push({ kind: "bust", rest });
       } else {
@@ -189,22 +188,22 @@ export default defineGame({
         marks.push({ kind: "ok", rest });
       }
     }
-    // Ueberworfen heisst wie im echten Spiel: zurueck auf den Stand vor der
-    // Aufnahme – die Zwischenstaende der einzelnen Pfeile bleiben in marks.
+    // A bust means, as in a real game: back to the score before the visit –
+    // the running scores of the single darts stay in marks.
     return { rest: bust ? start : rest, used, out, bust, marks,
              points: out ? Math.max(1, 3 - (used - this.par(start))) : 0 };
   },
 
-  /* Vorgabe einer Zahl: so wenige Pfeile braucht sie mindestens. Die Punkte
-     haengen daran, nicht an der reinen Pfeilzahl – sonst waere im Bereich
-     99–170 (immer drei Pfeile) nie mehr als ein Punkt zu holen. */
+  /* Par of a number: the fewest darts it needs. Points depend on that, not on
+     the bare dart count – otherwise the 99–170 range (always three darts)
+     could never score more than one point. */
   par(n) {
     if (PAR[n] === undefined) PAR[n] = route(n, 1) ? 1 : route(n, 2) ? 2 : 3;
     return PAR[n];
   },
-  parText(n) { const k = this.par(n); return `${k} ${k === 1 ? "Pfeil" : "Pfeile"}`; },
+  parText(n) { const k = this.par(n); return `${k} ${k === 1 ? "dart" : "darts"}`; },
 
-  /* Stand der laufenden Aufnahme – ausserhalb davon der Rundenstart. */
+  /* State of the current visit – outside of one, the start of the round. */
   live() {
     const g = this.g;
     const start = g.target || 0;
@@ -212,17 +211,17 @@ export default defineGame({
     return this.attempt(this.pending, start);
   },
 
-  /* Wieviele Pfeile stehen noch in der Aufnahme? */
+  /* How many darts are left in the visit? */
   left() { return Math.max(0, UI.dartsPerTurn - this.pending.length); },
 
-  /* Der Weg von hier aus: passt er noch in die restlichen Pfeile, sonst der
-     Weg mit voller Aufnahme – dann heisst der erste Pfeil eben "vorlegen". */
+  /* The route from here: if it still fits into the darts left, otherwise the
+     route for a full visit – then the first dart simply means "set up". */
   way(rest, left) {
     return route(rest, Math.max(1, left)) || route(rest, UI.dartsPerTurn) || ["T20"];
   },
   canFinish(rest, left) { return !!route(rest, Math.max(1, left)); },
 
-  /* Ausgemacht oder ueberworfen sofort melden – wie im x01. */
+  /* Announce a checkout or a bust straight away – as in x01. */
   onDart() {
     const g = this.g;
     const e = this.live();
@@ -230,15 +229,15 @@ export default defineGame({
     if (!key || key === g.said) return;
     g.said = key;
     if (e.out) {
-      this.flash("Ausgemacht!", `${this.name(g.thrower)} mit ${e.used} ${e.used === 1 ? "Pfeil" : "Pfeilen"} – ${e.points} Punkte`);
+      this.flash("Checkout!", `${this.name(g.thrower)} in ${e.used} ${e.used === 1 ? "dart" : "darts"} – ${e.points} points`);
       play("win");
     } else {
-      this.flash("Ueberworfen", `${this.name(g.thrower)} bleibt bei ${e.rest}`);
+      this.flash("BUST", `${this.name(g.thrower)} stays on ${e.rest}`);
       play("miss");
     }
   },
 
-  /* ---------- Aufnahme ---------- */
+  /* ---------- Visit ---------- */
   onTurn(darts) {
     const g = this.g, p = g.thrower;
     const e = this.attempt(darts, g.target);
@@ -250,19 +249,19 @@ export default defineGame({
     g.said = "";
     return {
       main: `${this.name(p)}: ${this.resultText(g.card[g.round - 1].res[p])}`,
-      sub: `Finish ${g.target} · ${this.name(OTHER(p))} ist dran`,
+      sub: `Finish ${g.target} · ${this.name(OTHER(p))} to throw`,
       cue: e.out ? "win" : "miss",
     };
   },
 
   resultText(res) {
     if (!res) return "–";
-    if (res.out) return `ausgemacht mit ${res.used} ${res.used === 1 ? "Pfeil" : "Pfeilen"} (+${res.pts})`;
-    if (res.bust) return `überworfen, bleibt bei ${res.rest}`;
-    return `${res.rest} übrig`;
+    if (res.out) return `checked out in ${res.used} ${res.used === 1 ? "dart" : "darts"} (+${res.pts})`;
+    if (res.bust) return `bust, stays on ${res.rest}`;
+    return `${res.rest} left`;
   },
 
-  /* ---------- Runde ---------- */
+  /* ---------- Round ---------- */
   onRound() {
     const g = this.g;
     const row = g.card[g.round - 1];
@@ -272,67 +271,67 @@ export default defineGame({
 
     if (g.round >= g.rounds) {
       const w = this.leader(g.pts);
-      return this.finish(w === null ? "Unentschieden" : this.name(w) + " gewinnt das Training",
-        `Punkte ${g.pts[0]} : ${g.pts[1]} · ${this.rateText(0)} · ${this.rateText(1)}`);
+      return this.finish(w === null ? "Draw" : this.name(w) + " wins the practice",
+        `Points ${g.pts[0]} : ${g.pts[1]} · ${this.rateText(0)} · ${this.rateText(1)}`);
     }
     g.round++;
     g.starter = OTHER(g.starter);
     this.newRound();
-    this.next(way ? "Weg: " + way.join(" ") : "Runde " + (g.round - 1),
-      `${row.target} – ${both} · Punkte ${g.pts[0]} : ${g.pts[1]} · jetzt ${g.target}`,
+    this.next(way ? "Route: " + way.join(" ") : "Round " + (g.round - 1),
+      `${row.target} – ${both} · Points ${g.pts[0]} : ${g.pts[1]} · now ${g.target}`,
       got ? "win" : "turn");
   },
 
-  /* Trefferquote – das eigentliche Trainingsergebnis. */
+  /* Checkout rate – the real result of the practice. */
   rate(p) {
     const g = this.g;
-    return `${g.hits[p]} von ${g.tries[p]} aus` +
-      (g.hits[p] ? ` · Ø ${(g.used[p] / g.hits[p]).toFixed(1)} Pfeile` : "");
+    return `${g.hits[p]} of ${g.tries[p]} checked out` +
+      (g.hits[p] ? ` · avg ${(g.used[p] / g.hits[p]).toFixed(1)} darts` : "");
   },
   rateText(p) { return `${this.name(p)}: ${this.rate(p)}`; },
 
-  /* ---------- Anzeige ---------- */
+  /* ---------- Display ---------- */
   phaseText() {
     const g = this.g;
-    return g.phase === "done" ? "Training beendet"
-      : `Runde ${g.round} / ${g.rounds} · Finish ${g.target} (${this.parText(g.target)})`;
+    return g.phase === "done" ? "Practice over"
+      : `Round ${g.round} / ${g.rounds} · Finish ${g.target} (${this.parText(g.target)})`;
   },
 
   turnText() {
     const g = this.g;
     if (g.phase === "done") {
-      return `${this.winnerText(g.pts)} · ${this.versus(g.pts)} Punkte`;
+      return `${this.winnerText(g.pts)} · ${this.versus(g.pts)} points`;
     }
     const e = this.live();
-    const head = `${this.name(g.thrower)} ist dran (${this.pending.length} / ${UI.dartsPerTurn} Pfeile)`;
-    if (e.out) return `${head} · ausgemacht mit ${e.used} · ${e.points} Punkte`;
-    if (e.bust) return `${head} · überworfen · zurück auf ${e.rest}`;
+    const head = `${this.name(g.thrower)} to throw (${this.pending.length} / ${UI.dartsPerTurn} darts)`;
+    if (e.out) return `${head} · checked out in ${e.used} · ${e.points} points`;
+    if (e.bust) return `${head} · bust · back to ${e.rest}`;
     const left = this.left();
     const tail = !g.hint ? ""
-      : this.canFinish(e.rest, left) ? ` · Weg: ${this.way(e.rest, left).join(" ")}`
-      : ` · kein Finish mehr – ${this.way(e.rest, left)[0]} vorlegen`;
-    return `${head} · Rest ${e.rest}${tail}`;
+      : this.canFinish(e.rest, left) ? ` · route: ${this.way(e.rest, left).join(" ")}`
+      : ` · no finish left – set up with ${this.way(e.rest, left)[0]}`;
+    return `${head} · ${e.rest} left${tail}`;
   },
 
   stat(p) {
     const g = this.g;
-    if (this.isBull() || !g.target) return { rest: "–", pts: `${g.pts[p]} Punkte`, rate: "–" };
-    // Am Ende zaehlen die Punkte, nicht der Rest der letzten Runde.
-    if (g.phase === "done") return { rest: g.pts[p], restColor: "", pts: "Punkte", rate: this.rate(p) };
+    if (this.isBull() || !g.target) return { rest: "–", pts: `${g.pts[p]} points`, rate: "–" };
+    // At the end the points count, not what was left in the last round.
+    if (g.phase === "done") return { rest: g.pts[p], restColor: "", pts: "points", rate: this.rate(p) };
     const e = this.live();
     const mine = g.phase === "play" && p === g.thrower;
     const rest = mine ? (e.out ? 0 : e.rest) : g.rest[p];
     const res = g.card[g.round - 1] && g.card[g.round - 1].res[p];
     return {
-      rest: rest === 0 ? "aus" : rest,
+      rest: rest === 0 ? "out" : rest,
       restColor: rest === 0 ? UI.good : (res && res.bust) ? UI.bad : "",
-      pts: `${g.pts[p]} Punkte`,
+      pts: `${g.pts[p]} points`,
       rate: this.rate(p),
     };
   },
 
-  /* Trainingskarte: jede Zahl mit dem Ergebnis beider Spieler. Genau dafuer
-     spielt man das – hinterher sieht man, welche Finishes sitzen. */
+  /* Practice card: every number with both players' results. That is what you
+     play this for – afterwards you see which finishes you have nailed. */
   shortName(p) { return this.name(p).trim().slice(0, 10); },
 
   cell(res) {
@@ -349,7 +348,7 @@ export default defineGame({
       `</tr>`;
     const rows = g.card.map((row, i) =>
       `<tr><td>${i + 1}. ${row.target}</td>${this.cell(row.res[0])}${this.cell(row.res[1])}</tr>`).join("");
-    const sum = `<tr><td class="sum">Punkte</td>` +
+    const sum = `<tr><td class="sum">Points</td>` +
       [0, 1].map((p) => `<td class="sum">${g.pts[p]}</td>`).join("") + `</tr>`;
     return head + rows + sum;
   },
@@ -357,14 +356,14 @@ export default defineGame({
   box(t, i) {
     const m = this.live().marks[i] || {};
     const nm = nameOf(t);
-    if (m.kind === "out") return { main: `<span style="color:${UI.good}">0</span>`, sub: nm + " · aus!" };
+    if (m.kind === "out") return { main: `<span style="color:${UI.good}">0</span>`, sub: nm + " · out!" };
     if (m.kind === "bust") return { main: `<span style="color:${UI.bad}">Bust</span>`, sub: nm, cls: "dead" };
-    if (m.kind === "dead") return { main: "–", sub: nm + " · verfällt", cls: "dead" };
+    if (m.kind === "dead") return { main: "–", sub: nm + " · lost", cls: "dead" };
     return { main: m.rest, sub: nm };
   },
 
-  /* Der naechste Pfeil des Weges leuchtet auf der Scheibe – das ist die
-     eigentliche Lernhilfe: man sieht sofort, wohin man zielen sollte. */
+  /* The next dart of the route lights up on the board – that is the actual
+     learning aid: you see at once where to aim. */
   paint(layer) {
     const g = this.g;
     if (!g.hint || g.phase !== "play" || !g.target) return;
@@ -377,7 +376,7 @@ export default defineGame({
     this.paintTag(layer, n, m, String(e.rest));
   },
 
-  /* Schild mit dem Reststand neben dem markierten Feld. */
+  /* Tag with the remaining score next to the highlighted bed. */
   paintTag(layer, n, m, text) {
     const r = n === 25 ? 0.17
       : m === 3 ? R.tIn - 0.115

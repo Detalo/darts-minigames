@@ -1,5 +1,5 @@
-/* Die Scheibe: zeichnen, Koordinaten umrechnen, Treffer markieren, zoomen.
-   Alles rein geometrisch – kein Spiel, keine Regeln. */
+/* The board: drawing, converting coordinates, marking hits, zooming.
+   Purely geometric – no game, no rules. */
 import { BOARD } from "../config.js";
 import { NS, svg } from "./dom.js";
 import { play } from "./sound.js";
@@ -11,13 +11,13 @@ const VB = BOARD.viewBox;
 const M = BOARD.marker;
 const HOME = [-VB, -VB, 2 * VB, 2 * VB];
 
-/* Punkt auf der Scheibe: deg 0 = oben, im Uhrzeigersinn. */
+/* Point on the board: deg 0 = top, clockwise. */
 export function pt(r, deg) {
   const a = ((deg - 90) * Math.PI) / 180;
   return [r * Math.cos(a), r * Math.sin(a)];
 }
 
-/* Ringsegment zwischen zwei Radien und zwei Winkeln. */
+/* Ring segment between two radii and two angles. */
 export function wedge(r0, r1, a0, a1, fill, attrs = {}) {
   const [x0, y0] = pt(r1, a0), [x1, y1] = pt(r1, a1);
   const [x2, y2] = pt(r0, a1), [x3, y3] = pt(r0, a0);
@@ -27,23 +27,23 @@ export function wedge(r0, r1, a0, a1, fill, attrs = {}) {
   });
 }
 
-/* Ein komplettes Feld (Zahl) markieren – von Fightclub und Golf genutzt. */
+/* Mark a complete field (number) – used by Fight Club and Golf. */
 export function numberWedge(num, r0, r1, fill, opacity) {
   const i = ORDER.indexOf(num);
   if (i < 0) return null;
   return wedge(r0, r1, i * 18 - 9, i * 18 + 9, fill, { opacity });
 }
 
-/* Ein einzelnes Feld – Zahl UND Ring – als Liste von SVG-Formen.
-   mult 1 = Single (zwei Baender: innen und aussen), 2 = Double, 3 = Triple;
-   num 25 mit mult 1 = aeusseres Bull, mit mult 2 = Bullseye. attrs gehen an
-   jede Form (z. B. opacity, stroke). Genutzt von Spielen, die ein bestimmtes
-   Feld hervorheben oder abdecken (ansage.js, finish.js). */
+/* A single bed – number AND ring – as a list of SVG shapes.
+   mult 1 = Single (two bands: inner and outer), 2 = Double, 3 = Triple;
+   num 25 with mult 1 = outer Bull, with mult 2 = Bullseye. attrs go to
+   every shape (e.g. opacity, stroke). Used by games that highlight or
+   cover a particular bed (callshot.js, finish.js). */
 export function bedWedge(num, mult, fill, attrs = {}) {
   if (num === 25) {
     if (mult === 2) return [svg("circle", { r: R.bull, fill, ...attrs })];
-    // Der Bull-Ring wird als dicke Kreislinie gezeichnet – ein Rand kommt
-    // darum als zwei duenne Kreise an seinen Kanten dazu.
+    // The bull ring is drawn as a thick circle line – so a border is added
+    // as two thin circles along its edges.
     const { stroke, "stroke-width": sw, ...rest } = attrs;
     const ring = [svg("circle", { r: (R.bull + R.obull) / 2, fill: "none", stroke: fill,
       "stroke-width": R.obull - R.bull, ...rest })];
@@ -59,7 +59,7 @@ export function bedWedge(num, mult, fill, attrs = {}) {
   return bands.map(([r0, r1]) => wedge(r0, r1, i * 18 - 9, i * 18 + 9, fill, attrs));
 }
 
-/* Neue Scheibe als SVG. svg.hitLayer ist die Zeichenflaeche darueber. */
+/* New board as SVG. svg.hitLayer is the drawing layer on top. */
 export function buildBoard() {
   const c = BOARD.colors;
   const s = svg("svg", { viewBox: HOME.join(" ") });
@@ -85,9 +85,9 @@ export function buildBoard() {
   return s;
 }
 
-/* Nummerierter Trefferpunkt. */
+/* Numbered hit marker. */
 export function hitMarker(coords, label, fill) {
-  const g = svg("g", {  // y zeigt im Board nach oben, im SVG nach unten
+  const g = svg("g", {  // y points up on the board, down in SVG
     transform: `translate(${coords.x || 0} ${-(coords.y || 0)})`,
   });
   g.dataset.marker = "1";
@@ -99,7 +99,7 @@ export function hitMarker(coords, label, fill) {
   return g;
 }
 
-/* Linie von einem Pfeil zu einem Zielpunkt (Boccia). */
+/* Line from a dart to a target point (Boccia). */
 export function link(c, target, color) {
   return svg("line", {
     x1: c.x || 0, y1: -(c.y || 0), x2: target.x, y2: -target.y,
@@ -116,7 +116,7 @@ export function drawHits(layer, throws) {
 }
 
 /* ---------- Zoom ----------
-   Marker gegenskalieren, damit sie beim Heranfahren den Einschlag nicht verdecken. */
+   Counter-scale the markers so they do not cover the impact when zooming in. */
 export function scaleOverlay(s, k) {
   if (!s || !s.hitLayer) return;
   s.hitLayer.querySelectorAll("[data-marker]").forEach((g) => {
@@ -147,7 +147,7 @@ function tween(s, to, ms, token) {
   });
 }
 
-/* Kurz auf einen frisch erkannten Pfeil zoomen und wieder zurueck. */
+/* Briefly zoom on a freshly detected dart and back again. */
 export function zoomToHit(s, c) {
   if (!s) return;
   const z = BOARD.zoom, half = z.half;
@@ -165,7 +165,7 @@ export function zoomHome(s) {
   tween(s, HOME, BOARD.zoom.outMs, token);
 }
 
-/* ---------- Wurf-Auswertung ---------- */
+/* ---------- Throw evaluation ---------- */
 export const segOf = (t) => (t && t.segment) || {};
 export const scoreOf = (t) => (segOf(t).number || 0) * (segOf(t).multiplier || 0);
 export const nameOf = (t) => segOf(t).name || "?";
@@ -180,7 +180,7 @@ export function isMiss(t) {
   return (s.multiplier || 0) === 0 || (s.number || 0) === 0 || /out|miss/i.test(s.name || "");
 }
 
-/* Segment zu einem Punkt – fuer manuell gesetzte Pfeile. */
+/* Segment for a point – for darts placed by hand. */
 export function segmentAt(x, y) {
   const r = Math.hypot(x, y);
   if (r > R.dOut) return { name: "OUT", number: 0, bed: "Outside", multiplier: 0 };
@@ -195,7 +195,7 @@ export function segmentAt(x, y) {
   return { name: "D" + num, number: num, bed: "Double", multiplier: 2 };
 }
 
-/* Klickposition im SVG in Board-Koordinaten (y nach oben). */
+/* Click position in the SVG in board coordinates (y up). */
 export function boardCoords(s, ev) {
   const p = s.createSVGPoint();
   p.x = ev.clientX; p.y = ev.clientY;
@@ -203,7 +203,7 @@ export function boardCoords(s, ev) {
   return { x: q.x, y: -q.y };
 }
 
-/* Neuer Pfeil: Ton geben und kurz heranzoomen. */
+/* New dart: play a sound and briefly zoom in. */
 export function announceHit(s, t) {
   play(isMiss(t) ? "miss" : "hit");
   zoomToHit(s, coordsOf(t));

@@ -1,49 +1,49 @@
 <#
 .SYNOPSIS
-    Darts-Minigames-Agent fuer Windows - verbindet ein Autodarts-Board mit der Webseite.
+    Darts Minigames agent for Windows - connects an Autodarts board to the website.
 
 .DESCRIPTION
-    Dasselbe wie agent.py, nur ohne Python: laeuft im Heimnetz neben dem Board,
-    liest dessen Zustand und meldet ihn ausgehend per HTTPS an Darts Minigames. Nach
-    aussen wird kein Port geoeffnet und kein Zertifikat gebraucht - die
-    Verbindung geht immer von hier los.
+    The same as agent.py, just without Python: runs on the home network next to
+    the board, reads its state and reports it outbound over HTTPS to Darts
+    Minigames. No port is opened to the outside and no certificate is needed -
+    the connection always starts from here.
 
-    Befehle aus dem Browser (Start/Stop/Reset) kommen als Antwort auf die eigene
-    Meldung zurueck und werden dann lokal ans Board geschickt.
+    Commands from the browser (Start/Stop/Reset) come back as the reply to its
+    own report and are then sent to the board locally.
 
-    Unterschied zu agent.py: dort haengt der Agent an der WebSocket des
-    Board-Managers und erfaehrt jeden Wurf im selben Augenblick. Hier wird
-    stattdessen viermal je Sekunde nachgefragt. Das ist im Heimnetz billig -
-    der Browser macht es im Weg "Direkt zum Board" genauso - und spart den
-    ganzen WebSocket-Aufbau, der in Windows PowerShell 5.1 heikel ist.
-    Spuerbar ist der Unterschied nicht: ein Pfeil steht nach hoechstens einer
-    Viertelsekunde auf dem Schirm.
+    Difference from agent.py: there the agent hangs on the Board Manager's
+    WebSocket and learns of every dart the same instant. Here it polls four
+    times a second instead. That is cheap on the home network - the browser
+    does exactly the same with a direct connection - and saves the whole
+    WebSocket setup, which is fiddly in Windows PowerShell 5.1.
+    You cannot feel the difference: a dart is on screen within a quarter of a
+    second at most.
 
 .PARAMETER Server
-    Andere Adresse von Darts Minigames. Die uebliche steht oben im Skript unter
-    $ServerVorgabe und wird beim Herunterladen von der Seite selbst eingetragen.
+    Different Darts Minigames address. The usual one is at the top of the
+    script in $DefaultServer and is filled in by the site itself on download.
 
 .PARAMETER Board
-    Board-Manager im Heimnetz, z. B. 192.168.0.10 oder 192.168.0.10:3180
-    Fehlt er, fragt das Skript danach.
+    Board Manager on the home network, e.g. 192.168.0.10 or 192.168.0.10:3180
+    If missing, the script asks for it.
 
 .PARAMETER Code
-    Fester Code statt des gemerkten. Sonst wird beim ersten Start einer
-    erzeugt und in .darts-minigames-code neben dem Skript gemerkt.
+    Fixed Agent ID instead of the remembered one. Otherwise one is created on
+    first start and remembered in .darts-minigames-code next to the script.
 
 .PARAMETER Interval
-    Takt in Sekunden, in dem das Board gefragt wird (Standard 0.25).
+    How often the board is polled, in seconds (default 0.25).
 
 .PARAMETER Idle
-    Takt in Sekunden, solange niemand zusieht (Standard 5).
+    Interval in seconds while nobody is watching (default 5).
 
 .EXAMPLE
     .\agent.ps1 -Board 192.168.0.10
 
 .NOTES
-    Laeuft in Windows PowerShell 5.1 (ab Werk auf jedem Windows 10/11) und in
-    PowerShell 7. Es wird nichts installiert und nichts in die Registry
-    geschrieben. Beenden mit Strg+C.
+    Runs in Windows PowerShell 5.1 (built into Windows) and in PowerShell 7.
+    Nothing is installed and nothing is written to the registry.
+    Press Ctrl+C to quit.
 #>
 [CmdletBinding()]
 param(
@@ -57,37 +57,37 @@ param(
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
-# Windows PowerShell 5.1 spricht ab Werk noch TLS 1.0 - damit weist jeder
-# heutige Server die Verbindung ab. Einmal geraderuecken, schadet auch in 7 nicht.
+# Out of the box Windows PowerShell 5.1 still speaks TLS 1.0 - which every
+# current server rejects. Set it straight once; does no harm in 7 either.
 try {
     [Net.ServicePointManager]::SecurityProtocol =
         [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 } catch { }
 
-# Adresse der Webseite. Laedt man dieses Skript dort herunter, traegt der Server
-# hier die Adresse ein, unter der er gerade erreicht wurde - eintragen muss man
-# also nur noch sein eigenes Board. Mit -Server laesst sie sich uebergehen.
-$ServerVorgabe = 'https://darts.example.org'
+# The website's address. If you download this script from there, the server
+# fills in the address it was just reached under - so all you have to enter is
+# your own board. -Server overrides it.
+$DefaultServer = 'https://darts.example.org'
 
-$Alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'   # ohne I/O/0/1, die verliest man
+$Alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'   # without I/O/0/1, easily misread
 $CodeFile = Join-Path $PSScriptRoot '.darts-minigames-code'
 $Commands = @{ start = 'PUT'; stop = 'PUT'; reset = 'POST' }
 
-# ---------------------------------------------------------------- Werkzeug --
+# ------------------------------------------------------------------- Tools --
 
 function Get-AgentCode {
-    <# Gemerkten Code holen oder einen neuen erzeugen.
+    <# Fetch the remembered Agent ID or create a new one.
 
-       8 Zeichen aus 32 sind rund 1e12 Moeglichkeiten. Zusammen mit der
-       Ratenbegrenzung im Server ist Durchprobieren damit aussichtslos - und
-       der Zufall kommt aus dem Kryptografie-Generator, nicht aus Get-Random. #>
+       8 characters from 32 give about 1e12 possibilities. Together with the
+       server's rate limiting, guessing is hopeless - and the randomness
+       comes from the cryptographic generator, not from Get-Random. #>
     if ($script:Code) { return $script:Code.Trim().ToUpper() }
 
     if (Test-Path -LiteralPath $CodeFile) {
-        $vorhanden = (Get-Content -LiteralPath $CodeFile -Raw -ErrorAction SilentlyContinue)
-        if ($vorhanden) {
-            $vorhanden = $vorhanden.Trim().ToUpper()
-            if ($vorhanden) { return $vorhanden }
+        $existing = (Get-Content -LiteralPath $CodeFile -Raw -ErrorAction SilentlyContinue)
+        if ($existing) {
+            $existing = $existing.Trim().ToUpper()
+            if ($existing) { return $existing }
         }
     }
 
@@ -95,25 +95,25 @@ function Get-AgentCode {
     try {
         $bytes = New-Object byte[] 8
         $rng.GetBytes($bytes)
-        $neu = -join ($bytes | ForEach-Object { $Alphabet[$_ % $Alphabet.Length] })
+        $new = -join ($bytes | ForEach-Object { $Alphabet[$_ % $Alphabet.Length] })
     } finally {
         $rng.Dispose()
     }
 
     try {
-        Set-Content -LiteralPath $CodeFile -Value $neu -Encoding ASCII
+        Set-Content -LiteralPath $CodeFile -Value $new -Encoding ASCII
     } catch {
-        # Nicht schreibbar (z. B. Skript liegt im Download-Ordner ohne Rechte):
-        # der Code gilt dann nur fuer diesen Lauf.
-        Write-Warning "Code konnte nicht gemerkt werden - er gilt nur fuer diesen Lauf."
+        # Not writable (e.g. the script sits in a download folder without
+        # rights): the Agent ID then only holds for this run.
+        Write-Warning "The Agent ID could not be saved - it only holds for this run."
     }
-    return $neu
+    return $new
 }
 
 function Resolve-BoardHost {
     param([string] $Value)
     $v = $Value.Trim()
-    $v = $v -replace '^https?://', ''     # wer die Adresse aus dem Browser kopiert
+    $v = $v -replace '^https?://', ''     # for anyone copying the address from the browser
     $v = $v.TrimEnd('/')
     if ($v -notmatch ':\d+$') { $v = "$v`:3180" }
     return $v
@@ -127,9 +127,9 @@ function Resolve-ServerUrl {
 }
 
 function Get-BoardState {
-    <# Zustand des Boards holen. Zurueck kommt immer ein Objekt mit link,
-       message und state - wie board.py es in Python liefert, damit der Browser
-       bei beiden Agenten dasselbe sieht. #>
+    <# Fetch the board's state. Always returns an object with link, message
+       and state - just as board.py delivers it in Python, so the browser
+       sees the same with both agents. #>
     param([string] $BoardHost)
     try {
         $s = Invoke-RestMethod -Uri "http://$BoardHost/api/state" -TimeoutSec 5 -UseBasicParsing
@@ -140,10 +140,10 @@ function Get-BoardState {
 }
 
 function Send-Report {
-    <# Zustand melden und die offenen Befehle einsammeln.
+    <# Report the state and collect the pending commands.
 
-       link/message reichen durch, wie es dem Agenten mit dem Board geht - sonst
-       saehe der Browser bei einem stummen Board nur "kein Zustand". #>
+       link/message pass on how the agent is getting on with the board -
+       otherwise the browser would only see "no state" for a silent board. #>
     param(
         [string] $ServerUrl,
         [string] $AgentCode,
@@ -158,9 +158,9 @@ function Send-Report {
         message = $Message
     } | ConvertTo-Json -Depth 20 -Compress
 
-    # Der Umweg ueber Bytes ist Absicht: gibt man PowerShell 5.1 eine
-    # Zeichenkette, schickt es sie als ISO-8859-1 und der Server bekommt Muell,
-    # sobald ein Umlaut in einer Meldung steht.
+    # The detour via bytes is deliberate: give PowerShell 5.1 a string and it
+    # sends it as ISO-8859-1, and the server receives garbage as soon as a
+    # message contains a non-ASCII character.
     $bytes = [Text.Encoding]::UTF8.GetBytes($payload)
 
     return Invoke-RestMethod -Uri "$ServerUrl/api/agent/state" -Method Post `
@@ -178,10 +178,10 @@ function Send-BoardCommand {
 
 # ------------------------------------------------------------------ Start ---
 
-if (-not $Server) { $Server = $ServerVorgabe }
-if (-not $Board)  { $Board  = Read-Host 'Adresse deines Board-Managers (z. B. 192.168.0.10)' }
+if (-not $Server) { $Server = $DefaultServer }
+if (-not $Board)  { $Board  = Read-Host 'Address of your Board Manager (e.g. 192.168.0.10)' }
 if (-not $Board) {
-    Write-Host 'Ohne die Adresse des Boards geht es nicht. Abbruch.' -ForegroundColor Red
+    Write-Host "Cannot continue without the board's address. Aborting." -ForegroundColor Red
     exit 1
 }
 
@@ -190,82 +190,82 @@ $BoardHost = Resolve-BoardHost $Board
 $AgentCode = Get-AgentCode
 
 Write-Host ''
-Write-Host '  Darts-Minigames-Agent'
+Write-Host '  Darts Minigames agent'
 Write-Host "  Board   $BoardHost"
 Write-Host "  Server  $ServerUrl"
 Write-Host ''
-Write-Host '  Code fuer die Webseite:   ' -NoNewline
+Write-Host '  Agent ID for the website:   ' -NoNewline
 Write-Host $AgentCode -ForegroundColor Cyan
 Write-Host ''
-Write-Host '  Im Board-Fenster "Ueber den Agenten" waehlen und diesen Code eintragen.'
-Write-Host '  Beenden mit Strg+C.'
+Write-Host '  In the Board window, choose the agent connection and enter this Agent ID.'
+Write-Host '  Press Ctrl+C to quit.'
 Write-Host ''
 
-# ----------------------------------------------------------------- Schleife --
+# -------------------------------------------------------------------- Loop --
 
-$uhr        = [Diagnostics.Stopwatch]::StartNew()
-$letzterRuf = -1000.0
-$letzterZustand = $null
-$letzterLink    = $null
-$gemeldet   = $null      # letzte Stoermeldung, damit sie nicht jede Runde kommt
-$beobachtet = $true      # bis der Server sagt, dass niemand zusieht
+$clock      = [Diagnostics.Stopwatch]::StartNew()
+$lastSent   = -1000.0
+$lastState  = $null
+$lastLink   = $null
+$warned     = $null      # last error message, so it does not repeat every round
+$watched    = $true      # until the server says nobody is watching
 
 try {
     while ($true) {
-        $schnapp = Get-BoardState $BoardHost
-        $jetzt   = $uhr.Elapsed.TotalSeconds
+        $snap = Get-BoardState $BoardHost
+        $now  = $clock.Elapsed.TotalSeconds
 
-        # Vergleich ueber die JSON-Form: die Zustaende sind verschachtelte
-        # Objekte, die PowerShell sonst nur als Referenz vergleichen wuerde.
-        $zustandJson = $null
-        if ($null -ne $schnapp.state) {
-            $zustandJson = $schnapp.state | ConvertTo-Json -Depth 20 -Compress
+        # Compare via the JSON form: the states are nested objects, which
+        # PowerShell would otherwise only compare by reference.
+        $stateJson = $null
+        if ($null -ne $snap.state) {
+            $stateJson = $snap.state | ConvertTo-Json -Depth 20 -Compress
         }
 
-        # Haengt ein Browser am Raum, wird jede Aenderung sofort gemeldet und
-        # sonst einmal je Sekunde - damit Befehle schnell ankommen, denn sie
-        # reisen als Antwort auf genau diese Meldung zurueck.
-        # Sieht niemand zu, reicht der langsame Takt: es wartet ja keiner.
-        $geaendert = ($zustandJson -ne $letzterZustand) -or ($schnapp.link -ne $letzterLink)
-        $grenze    = 1.0
-        if (-not $beobachtet) { $grenze = $Idle }
-        $faellig   = ($jetzt - $letzterRuf) -ge $grenze
+        # If a browser is attached to the room, every change is reported at
+        # once and otherwise once a second - so commands arrive quickly, since
+        # they ride back as the reply to exactly this report.
+        # If nobody is watching, the slow rate is enough: nobody is waiting.
+        $changed = ($stateJson -ne $lastState) -or ($snap.link -ne $lastLink)
+        $limit   = 1.0
+        if (-not $watched) { $limit = $Idle }
+        $due     = ($now - $lastSent) -ge $limit
 
-        if (($beobachtet -and $geaendert) -or $faellig) {
-            $antwort = $null
+        if (($watched -and $changed) -or $due) {
+            $reply = $null
             try {
-                $antwort = Send-Report -ServerUrl $ServerUrl -AgentCode $AgentCode `
-                    -State $schnapp.state -Link $schnapp.link -Message $schnapp.message
-                if ($null -ne $gemeldet) {
-                    Write-Host "verbunden mit $ServerUrl" -ForegroundColor Green
-                    $gemeldet = $null
+                $reply = Send-Report -ServerUrl $ServerUrl -AgentCode $AgentCode `
+                    -State $snap.state -Link $snap.link -Message $snap.message
+                if ($null -ne $warned) {
+                    Write-Host "connected to $ServerUrl" -ForegroundColor Green
+                    $warned = $null
                 }
-                $letzterZustand = $zustandJson
-                $letzterLink    = $schnapp.link
-                $letzterRuf     = $jetzt
+                $lastState = $stateJson
+                $lastLink  = $snap.link
+                $lastSent  = $now
             } catch {
-                $meldung = "Server nicht erreichbar: $($_.Exception.Message)"
-                if ($meldung -ne $gemeldet) {
-                    Write-Host $meldung -ForegroundColor Yellow
-                    $gemeldet = $meldung
+                $message = "Server unreachable: $($_.Exception.Message)"
+                if ($message -ne $warned) {
+                    Write-Host $message -ForegroundColor Yellow
+                    $warned = $message
                 }
                 Start-Sleep -Seconds 2
                 continue
             }
 
-            # watched fehlt bei aelteren Servern - dann lieber im schnellen Takt bleiben.
-            $beobachtet = $true
-            if ($null -ne $antwort -and $antwort.PSObject.Properties['watched']) {
-                $beobachtet = [bool] $antwort.watched
+            # Older servers don't send watched - then better stay at the fast rate.
+            $watched = $true
+            if ($null -ne $reply -and $reply.PSObject.Properties['watched']) {
+                $watched = [bool] $reply.watched
             }
 
-            if ($null -ne $antwort -and $antwort.PSObject.Properties['cmds'] -and $antwort.cmds) {
-                foreach ($befehl in $antwort.cmds) {
+            if ($null -ne $reply -and $reply.PSObject.Properties['cmds'] -and $reply.cmds) {
+                foreach ($cmd in $reply.cmds) {
                     try {
-                        Send-BoardCommand -BoardHost $BoardHost -Command $befehl
-                        Write-Host "Befehl $befehl ans Board"
+                        Send-BoardCommand -BoardHost $BoardHost -Command $cmd
+                        Write-Host "Command $cmd sent to the board"
                     } catch {
-                        Write-Host "Befehl $befehl fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor Yellow
+                        Write-Host "Command $cmd failed: $($_.Exception.Message)" -ForegroundColor Yellow
                     }
                 }
             }
@@ -275,5 +275,5 @@ try {
     }
 } finally {
     Write-Host ''
-    Write-Host 'Agent beendet.'
+    Write-Host 'Agent stopped.'
 }

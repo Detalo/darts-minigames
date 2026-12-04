@@ -1,27 +1,27 @@
-/* Alle Spielmodi – die Reihenfolge ist die Reihenfolge im Menue.
-   Neuer Modus: Datei in games/ anlegen und hier eintragen. Mehr ist nicht noetig,
-   HTML, Menue-Kachel und Regeln entstehen aus der Beschreibung im Modul.
+/* All game modes – this order is the order in the menu.
+   New mode: create a file in games/ and list it here. Nothing else is needed;
+   the HTML, menu tile and rules come from the description in the module.
 
-   Die Kacheln stehen im Menue in Gruppen. Welche es gibt und wie sie heissen,
-   steht unten in MENU_GROUPS; ein Modul waehlt seine Gruppe mit group: "..."
-   in seiner Beschreibung. Wer nichts angibt, landet bei den Minispielen. */
+   The menu shows the tiles in groups. Which groups exist and what they are called
+   is set in MENU_GROUPS below; a module picks its group with group: "..."
+   in its description. A module without one ends up in the mini-games. */
 import x01 from "./x01.js";
-import sperre from "./sperre.js";
-import farbe from "./farbe.js";
+import lockout from "./lockout.js";
+import paint from "./paint.js";
 import golf from "./golf.js";
 import fight from "./fight.js";
-import erobern from "./erobern.js";
+import conquest from "./conquest.js";
 import boccia from "./boccia.js";
 import tower from "./tower.js";
-import ansage from "./ansage.js";
+import callshot from "./callshot.js";
 import finish from "./finish.js";
 
-export const games = [x01, sperre, golf, finish, farbe, erobern, fight, boccia, tower, ansage];
+export const games = [x01, lockout, golf, finish, paint, conquest, fight, boccia, tower, callshot];
 export const byId = Object.fromEntries(games.map((g) => [g.id, g]));
 
 export const MENU_GROUPS = [
-  { id: "klassisch", title: "Klassische Spiele",
-    hint: "Zählen, Doppel, Finishes – was am Brett üblich ist." },
-  { id: "mini", title: "Minispiele",
-    hint: "Ausgedachtes rund um die Scheibe: Flächen, Duelle, Verteidigung." },
+  { id: "classic", title: "Classic games",
+    hint: "Scoring, doubles, finishes – the standard games at the board." },
+  { id: "mini", title: "Mini-games",
+    hint: "Invented games around the board: territory, duels, defence." },
 ];

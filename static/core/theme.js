@@ -1,15 +1,15 @@
-/* Designs – die Oberflaeche in mehreren Anmutungen.
+/* Themes – the interface in several looks.
 
-   Das Aussehen steckt in CSS-Variablen; jedes Design ist ein Block in style.css
-   unter [data-theme="..."]. Hier stehen nur die Liste fuer das Einstellungsfenster
-   und die Farben, die das CSS nicht setzen kann: die Scheibe ist ein gezeichnetes
-   SVG aus config.js, und die Spielerfarben stehen ebenfalls dort (PLAYERS.colors).
+   The look lives in CSS variables; every theme is a block in style.css
+   under [data-theme="..."]. Here there is only the list for the settings window
+   and the colours CSS cannot set: the board is an SVG drawn from config.js,
+   and the player colours live there too (PLAYERS.colors).
 
-   Ein neues Design: hier einen Eintrag, in style.css einen [data-theme]-Block. */
+   A new theme: one entry here, one [data-theme] block in style.css. */
 
 export const THEMES = {
-  klassisch: {
-    label: "Klassisch (dunkel)",
+  classic: {
+    label: "Classic (dark)",
     players: ["#4ea1ff", "#f0b429"],
     board: {
       bg: "#0f1117", singleDark: "#1d1d1d", singleLight: "#e9dbb8",
@@ -28,8 +28,8 @@ export const THEMES = {
     },
     marker: { fill: "#ffffff", ink: "#06070d" },
   },
-  sonne: {
-    label: "Sonnenuntergang",
+  sun: {
+    label: "Sun",
     players: ["#ffc857", "#ff5d9e"],
     board: {
       bg: "#1a0f2b", singleDark: "#2a1840", singleLight: "#f7e3c5",
@@ -38,28 +38,28 @@ export const THEMES = {
     },
     marker: { fill: "#fff3e6", ink: "#26100a" },
   },
-  minze: {
-    label: "Minze (hell)",
+  mint: {
+    label: "Mint (light)",
     players: ["#0ea472", "#f2820c"],
     board: {
       bg: "#eef4f1", singleDark: "#23413a", singleLight: "#ffffff",
       ringDark: "#e2574c", ringLight: "#0ea472", label: "#4b6c61",
       bullOuter: "#0ea472", bullInner: "#e2574c",
     },
-    marker: { fill: "#12241d", ink: "#ffffff" },   // helle Scheibe braucht dunkle Marker
+    marker: { fill: "#12241d", ink: "#ffffff" },   // a light board needs dark markers
   },
 };
 
 export const themeIds = () => Object.keys(THEMES);
 export const themeOptions = () => Object.entries(THEMES).map(([id, t]) => [id, t.label]);
 
-/* Design setzen: mehr als ein Attribut am <html> ist es nicht – den Rest macht CSS. */
+/* Set the theme: it is no more than one attribute on <html> – CSS does the rest. */
 export function applyTheme(id) {
-  document.documentElement.dataset.theme = THEMES[id] ? id : "klassisch";
+  document.documentElement.dataset.theme = THEMES[id] ? id : "classic";
 }
 
-/* Bewegung an oder aus. "off" stellt in style.css alle Animationen still;
-   ein System, das wenig Bewegung wuenscht (prefers-reduced-motion), ebenfalls. */
+/* Motion on or off. "off" stops every animation in style.css;
+   so does a system that asks for less motion (prefers-reduced-motion). */
 export function applyAnim(on) {
   document.documentElement.dataset.anim = on ? "on" : "off";
 }

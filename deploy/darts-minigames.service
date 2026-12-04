@@ -1,5 +1,5 @@
 [Unit]
-Description=Darts Minigames - Darts-Minispiel-Plattform
+Description=Darts Minigames - darts minigame platform
 Documentation=https://github.com/Detalo/darts-minigames
 After=network-online.target
 Wants=network-online.target
@@ -11,15 +11,15 @@ Group=darts-minigames
 WorkingDirectory=/opt/darts-minigames
 Environment=PORT=8080
 Environment=PYTHONUNBUFFERED=1
-# Adresse des Reverse-Proxys eintragen (127.0.0.1, wenn er auf demselben
-# Rechner laeuft), sonst zaehlt die Ratenbegrenzung
-# alle Nutzer zusammen. Siehe docs/ANBINDUNG.md.
+# Enter the reverse proxy's address (127.0.0.1 if it runs on the same
+# machine), otherwise rate limiting counts all users together.
+# See docs/CONNECTING.md.
 Environment=TRUSTED_PROXIES=127.0.0.1
 ExecStart=/usr/bin/python3 /opt/darts-minigames/server.py
 Restart=always
 RestartSec=3
 
-# Der Dienst liest nur Dateien und oeffnet einen Port - mehr braucht er nicht.
+# The service only reads files and opens one port - it needs nothing more.
 NoNewPrivileges=true
 PrivateTmp=true
 PrivateDevices=true

@@ -1,42 +1,42 @@
-/* Woher die Pfeile kommen – vier Wege, ein Ergebnis.
+/* Where the darts come from – four modes, one result.
 
-   Der Rest der Plattform sieht davon nichts: wer den Board-Zustand braucht,
-   meldet sich mit onState() an, wer den Verbindungszustand braucht, mit onLink().
-   Beide bekommen genau das, was sie vorher auch bekommen haben.
+   The rest of the platform sees none of this: whoever needs the board state
+   subscribes with onState(), whoever needs the connection state with onLink().
+   Both get exactly what they got before.
 
-   Wege
-     "manual" Gar kein Board: die Pfeile werden im Spiel auf die Scheibe
-               geklickt. Hier ist nichts zu verbinden, darum meldet dieser Weg
-               sofort link "manual" und liefert nie einen Board-Zustand – die
-               Spiellogik braucht auch keinen, sie nimmt manuell gesetzte Pfeile
-               seit jeher entgegen (core/game.js, place/onDown).
-     "direct"  Der Browser fragt den Board-Manager selbst, im Takt von UI.pollMs.
-               Ziel ist eine Adresse: "192.168.0.10:3180" (http, Port faellt auf
-               3180, wenn keiner dasteht) oder "https://board.example.com", wenn
-               vor dem Board ein TLS-Proxy steht. Letzteres ist noetig, sobald
-               Darts Minigames selbst ueber https laeuft – sonst blockt der Browser den
-               Aufruf als Mixed Content. Siehe docs/ANBINDUNG.md.
-     "webtool" und "agent" – zweimal derselbe Transport: ein Agent im Heimnetz
-               meldet den Zustand ausgehend an Darts Minigames, der Browser liest ihn
-               von dort per SSE. Ziel ist in beiden Faellen die Agent-ID.
-               Unterschied ist nur, wer den Agenten stellt: beim WebTool ein
-               Lesezeichen, das diese Seite baut (die ID kommt also von hier),
-               beim Download ein Skript neben dem Board (die ID zeigt es beim
-               Start an). Funktioniert in jedem Browser.
+   Modes
+     "manual" No board at all: the darts are clicked onto the board in the
+               game. There is nothing to connect, so this mode reports link
+               "manual" straight away and never delivers a board state – the
+               game logic does not need one either, it has always accepted
+               darts placed by hand (core/game.js, place/onDown).
+     "direct"  The browser asks the Board Manager itself, every UI.pollMs.
+               The target is an address: "192.168.0.10:3180" (http, port
+               defaults to 3180 if none is given) or "https://board.example.com"
+               if a TLS proxy sits in front of the board. The latter is needed
+               as soon as Darts Minigames itself runs over https – otherwise the
+               browser blocks the request as mixed content. See docs/CONNECTING.md.
+     "webtool" and "agent" – the same transport twice: an agent on the home
+               network reports the state outbound to Darts Minigames, and the
+               browser reads it from there via SSE. In both cases the target is
+               the agent ID. The only difference is who provides the agent: for
+               the WebTool a bookmark that this page builds (so the ID comes from
+               here), for the download a script next to the board (it shows the
+               ID on start). Works in every browser.
 
-   onLink liefert:
+   onLink delivers:
      { link: "disconnected"|"connecting"|"connected"|"error", mode, target, message, state }
 
-   onState liefert das state-Objekt des Board-Managers – unveraendert, egal welcher
-   Transport es gebracht hat:
-     throws[]    die aktuell steckenden Pfeile (Aufbau siehe core/game.js)
-     numThrows   deren Anzahl laut Board
-     status      Text des Boards, z. B. "Throw" oder "Takeout in progress"
-     event       letztes Ereignis, nur zur Anzeige
-     running     laeuft die Erkennung?   connected  haengt das Board dran?
+   onState delivers the Board Manager's state object – unchanged, whichever
+   transport brought it:
+     throws[]    the darts currently in the board (layout see core/game.js)
+     numThrows   their count according to the board
+     status      the board's text, e.g. "Throw" or "Takeout in progress"
+     event       last event, for display only
+     running     is detection running?   connected  is the board attached?
 
-   Wichtig fuer die Spiellogik: ein Takeout zeigt sich daran, dass throws wieder
-   leer ist – daran erkennt die Basis das Ende einer Aufnahme. */
+   Important for the game logic: a takeout shows as throws being empty again –
+   that is how the base recognises the end of a visit. */
 import { UI } from "../config.js";
 
 const stateSubs = [];
@@ -45,194 +45,191 @@ const linkSubs = [];
 export const onState = (fn) => stateSubs.push(fn);
 export const onLink = (fn) => linkSubs.push(fn);
 
-/* Was im Board-Fenster zur Auswahl steht. Die Texte stehen hier, damit das
-   Fenster nichts ueber die Transporte wissen muss. */
+/* What the Board window offers. The texts live here so the window does not
+   need to know anything about the transports. */
 export const MODES = [
   {
     id: "manual",
-    title: "Manuelle Eingabe",
+    title: "By hand",
     label: "",
     placeholder: "",
-    hint: "Spielen ganz ohne Autodarts: Du setzt jeden Pfeil selbst, mit einem "
-      + "Klick auf die Scheibe. Knapp daneben geklickt zählt als Fehlwurf. "
-      + "Ein gesetzter Pfeil lässt sich noch verschieben, mit „zurück“ "
-      + "nimmst du ihn wieder weg – und mit „weiter“ ist der Nächste dran.",
+    hint: "Play without Autodarts at all: you place every dart yourself by "
+      + "clicking the board. A click just off the board counts as a miss. "
+      + "A placed dart can still be moved, “Undo” takes it away again – "
+      + "and “Next” hands over to the next player.",
     manual: true,
   },
   {
     id: "direct",
-    title: "Direktverbindung",
-    label: "Adresse des Boards",
+    title: "Direct",
+    label: "Board address",
     placeholder: "192.168.0.10:3180",
     maxTarget: 64,
-    hint: "Der einfachste Weg, wenn du gerade im selben WLAN bist wie dein Board: "
-      + "Diese Seite fragt das Board direkt. Du lädst nichts herunter und "
-      + "startest nichts. Chrome und Edge fragen einmal nach, ob sie auf Geräte "
-      + "in deinem Heimnetz zugreifen dürfen – einfach erlauben. In Firefox "
-      + "und Safari geht das leider nicht, dort nimmst du einen der beiden Agenten. "
-      + "Ins Feld kommt die Adresse, unter der du dein Board zuhause aufrufst – "
-      + "meist etwas wie 192.168.0.10:3180.",
+    hint: "The simplest way if you are on the same Wi-Fi as your board: "
+      + "this page asks the board directly. Nothing to download, nothing to "
+      + "start. Chrome and Edge ask once whether they may access devices on "
+      + "your home network – just allow it. Firefox and Safari cannot do this, "
+      + "so use one of the two agents there. "
+      + "Enter the address you use to open your board at home – "
+      + "usually something like 192.168.0.10:3180.",
   },
   {
     id: "webtool",
-    title: "Agent - WebTool",
-    label: "Agent-ID",
+    title: "Bookmark",
+    label: "Agent ID",
     placeholder: "ABC12345",
     maxTarget: 16,
     viaAgent: true,
-    // Die Agent-ID gibt hier nicht ein Programm vor, sondern diese Seite: das
-    // Lesezeichen wird mit ihr gebaut. Darum steht sie beim Oeffnen schon im
-    // Feld - siehe renderLesezeichen() in main.js.
-    eigeneId: true,
-    hint: "Du lädst nichts herunter und installierst nichts: Du legst dir "
-      + "einmal ein Lesezeichen an und klickst es vor dem Spielen auf der Seite "
-      + "deines Boards an. Ab da schickt es deine Würfe hierher. Klappt in "
-      + "jedem Browser, auch in Firefox und Safari.",
-    downloadTitle: "Lesezeichen einrichten",
-    downloadHint: "Einmal in die Leiste ziehen, danach genügt dort ein Klick.",
+    // Here the agent ID is not set by a program but by this page: the
+    // bookmark is built with it. So it is already in the field when the
+    // window opens - see renderBookmark() in main.js.
+    ownId: true,
+    hint: "Nothing to download or install: you create a bookmark once and, "
+      + "before playing, click it on your board's page. From then on it sends "
+      + "your throws here. Works in every browser, including Firefox and Safari.",
+    downloadTitle: "Set up the bookmark",
+    downloadHint: "Drag it to the bookmarks bar once; after that one click there is enough.",
     downloads: [
       {
-        id: "lesezeichen",
-        title: "Lesezeichen",
-        short: "jeder Browser · du lädst nichts herunter",
+        id: "bookmark",
+        title: "Bookmark",
+        short: "any browser · nothing to download",
         systems: [],
-        badge: "nichts zu laden",
-        empfohlen: true,
+        badge: "nothing to load",
+        recommended: true,
         bookmarklet: true,
-        // Was der Weg ist, steht schon im hint oben. Hier nur, was daran
-        // besonders ist und was man beim Spielen davon merkt.
-        when: "Warum das ohne Nachfrage und in jedem Browser klappt: Du klickst "
-          + "das Lesezeichen direkt auf der Seite deines Boards an, und von dort "
-          + "aus darf es das Board einfach fragen. Das Fenster mit der Board-Seite "
-          + "muss dabei offen bleiben. In den Hintergrund legen darfst du es – "
-          + "deine Würfe kommen trotzdem sofort an. Nur Start, Stop und Reset "
-          + "können dann etwas träge reagieren, bis du das Fenster wieder "
-          + "nach vorn holst.",
+        // What the mode is already says in the hint above. Here only what is
+        // special about it and what you notice while playing.
+        when: "Why this works without a prompt and in every browser: you click "
+          + "the bookmark right on your board's page, and from there it may simply "
+          + "ask the board. The window with the board page must stay open. You "
+          + "may put it in the background – your throws still arrive instantly. "
+          + "Only Start, Stop and Reset may react a little slowly until you bring "
+          + "the window back to the front.",
       },
     ],
   },
   {
     id: "agent",
-    title: "Agent - Download",
-    label: "Agent-ID",
+    title: "Agent",
+    label: "Agent ID",
     placeholder: "ABC12345",
-    // Der Server laesst 6 bis 16 Zeichen zu (CODE_RE), die Agenten erzeugen 8.
-    // Das Feld begrenzt auf das Maximum: laenger kann keine Agent-ID sein, und
-    // wer eine zu lange einfuegt, merkt es hier statt an einer Fehlermeldung.
+    // The server accepts 6 to 16 characters (CODE_RE), the agents generate 8.
+    // The field is limited to the maximum: no agent ID can be longer, and
+    // anyone pasting one that is too long notices here rather than via an error.
     maxTarget: 16,
     viaAgent: true,
-    // Kurz halten: was welche Datei tut, steht unten bei den Dateien selbst.
-    hint: "Ein kleines Programm läuft auf dem Rechner neben deinem Board und "
-      + "schickt deine Würfe von sich aus hierher. Das richtest du einmal ein, "
-      + "danach startest du es vor dem Spielen per Doppelklick. Funktioniert in "
-      + "jedem Browser – auch dann, wenn die Direktverbindung nicht will. Ins "
-      + "Feld kommt die Agent-ID, die dir das Programm beim Start anzeigt.",
-    // Woher man die Dateien bekommt und wozu jede da ist. Ohne das stuende in
-    // der Anleitung "Skript holen" und niemand wuesste, wo – die Seite liefert
-    // sie selbst aus.
+    // Keep it short: what each file does is described below with the files.
+    hint: "A small program runs on the computer next to your board and sends "
+      + "your throws here by itself. You set it up once, then start it with a "
+      + "double-click before playing. Works in every browser – even when the "
+      + "direct connection will not. Enter the agent ID the program shows you "
+      + "when it starts.",
+    // Where to get the files and what each one is for. Without this the guide
+    // would say "get the script" and nobody would know where – the page
+    // serves them itself.
     //
-    // Gezeigt wird immer nur eine Variante. Sie koennen alle dasselbe, und wer
-    // einen Mac hat, muss nicht lesen, was Windows braucht: das Fenster waehlt
-    // anhand des Systems vor, umschalten geht mit einem Klick.
-    downloadTitle: "So kommt dein Board an Darts Minigames",
-    downloadHint: "Vier Varianten, die alle dasselbe tun. Nimm die, die zu deinem "
-      + "Rechner passt – sie ist schon vorausgewählt.",
+    // Only one variant is shown at a time. They all do the same, and Mac users
+    // need not read what Windows needs: the window preselects by system,
+    // switching takes one click.
+    downloadTitle: "How your board reaches Darts Minigames",
+    downloadHint: "Four variants that all do the same. Pick the one that suits "
+      + "your computer – it is already preselected.",
     downloads: [
       {
         id: "shell",
         title: "Shell",
-        short: "Mac und Linux · nichts zu installieren",
+        short: "Mac and Linux · nothing to install",
         systems: ["mac", "linux"],
-        empfohlen: true,
-        when: "Für Mac und Linux. Alles, was dazu gebraucht wird, ist dort ab "
-          + "Werk schon vorhanden – du musst nichts nachinstallieren.",
+        recommended: true,
+        when: "For Mac and Linux. Everything it needs is there out of the box – "
+          + "you do not have to install anything.",
         files: [
-          { name: "agent.sh", need: "die Hauptdatei",
-            what: "Das eigentliche Programm. Es holt deine Würfe vom Board und "
-              + "schickt sie hierher; Start, Stop und Reset gibt es umgekehrt ans "
-              + "Board weiter. Beim Start zeigt es dir die Agent-ID an, die oben "
-              + "ins Feld gehört." },
-          { name: "start-agent-shell.command", need: "zum Doppelklicken am Mac",
-            what: "Startet das Programm per Doppelklick. Einmal vorab nötig, "
-              + "damit der Mac die Datei öffnen darf: im Terminal "
-              + "chmod +x start-agent-shell.command eingeben. Unter Linux brauchst "
-              + "du diese Datei nicht, dort startest du direkt mit: sh agent.sh" },
+          { name: "agent.sh", need: "the main file",
+            what: "The program itself. It fetches your throws from the board and "
+              + "sends them here; in the other direction it passes Start, Stop and "
+              + "Reset on to the board. On start it shows you the agent ID that "
+              + "goes into the field above." },
+          { name: "start-agent-shell.command", need: "to double-click on a Mac",
+            what: "Starts the program with a double-click. Needed once beforehand "
+              + "so the Mac may open the file: in Terminal enter "
+              + "chmod +x start-agent-shell.command. On Linux you do not need this "
+              + "file, just start it directly with: sh agent.sh" },
         ],
       },
       {
         id: "powershell",
         title: "PowerShell",
-        short: "Windows · nichts zu installieren",
+        short: "Windows · nothing to install",
         systems: ["windows"],
-        empfohlen: true,
-        when: "Für Windows. Alles Nötige ist bei Windows 10 und 11 schon "
-          + "dabei – du musst nichts nachinstallieren.",
+        recommended: true,
+        when: "For Windows. Everything it needs comes with Windows "
+          + "already – you do not have to install anything.",
         files: [
-          { name: "agent.ps1", need: "die Hauptdatei",
-            what: "Das eigentliche Programm. Es holt deine Würfe vom Board und "
-              + "schickt sie hierher; Start, Stop und Reset gibt es umgekehrt ans "
-              + "Board weiter. Beim Start zeigt es dir die Agent-ID an, die oben "
-              + "ins Feld gehört." },
-          { name: "start-agent.cmd", need: "zum Doppelklicken",
-            what: "Startet das Programm. Ein Doppelklick auf agent.ps1 selbst "
-              + "würde die Datei nur im Editor öffnen – dafür gibt "
-              + "es diese zweite Datei. Beide müssen im selben Ordner liegen." },
+          { name: "agent.ps1", need: "the main file",
+            what: "The program itself. It fetches your throws from the board and "
+              + "sends them here; in the other direction it passes Start, Stop and "
+              + "Reset on to the board. On start it shows you the agent ID that "
+              + "goes into the field above." },
+          { name: "start-agent.cmd", need: "to double-click",
+            what: "Starts the program. Double-clicking agent.ps1 itself would only "
+              + "open the file in the editor – that is what this second file is "
+              + "for. Both must be in the same folder." },
         ],
       },
       {
-        id: "windows-paket",
-        title: "Windows-Paket",
-        short: "Windows · fertiges Paket, ~12 MB",
+        id: "windows-package",
+        title: "Windows package",
+        short: "Windows · ready-made package, ~12 MB",
         systems: [],
-        when: "Ein fertiges Paket, in dem schon alles drin ist: entpacken, Starter "
-          + "doppelklicken, fertig. Installiert wird nichts, und an deinem Rechner "
-          + "ändert sich dauerhaft nichts – löschst du den Ordner wieder, "
-          + "ist auch alles wieder weg. Nimm es, wenn dir ein fertiges Paket lieber "
-          + "ist als eine einzelne Programmdatei.",
+        when: "A ready-made package with everything already inside: unzip, "
+          + "double-click the starter, done. Nothing is installed, and nothing on "
+          + "your computer changes permanently – delete the folder and it is all "
+          + "gone again. Use it if you prefer a ready-made package to a single "
+          + "program file.",
         files: [
-          { name: "darts-minigames-agent-windows.zip", need: "hier ist alles drin",
-            what: "Erst vollständig entpacken: Rechtsklick auf die Datei, dann "
-              + "„Alle extrahieren“. Im entpackten Ordner "
-              + "„darts-minigames-agent starten.cmd“ doppelklicken – direkt aus "
-              + "der ZIP-Datei heraus läuft es nicht. Beim ersten Start warnt "
-              + "Windows vielleicht vor einer unbekannten Datei; das liegt daran, "
-              + "dass hinter diesem Programm keine Firma steht, die es "
-              + "unterschrieben hat. Über „Weitere Informationen“ und "
-              + "„Trotzdem ausführen“ geht es weiter." },
+          { name: "darts-minigames-agent-windows.zip", need: "everything is in here",
+            what: "Unzip it completely first: right-click the file, then "
+              + "“Extract All”. In the unzipped folder double-click "
+              + "“start darts-minigames agent.cmd” – it does not run straight "
+              + "from the ZIP file. On first start Windows may warn about an "
+              + "unknown file; that is because no company stands behind this "
+              + "program and has signed it. Click “More info” and then "
+              + "“Run anyway” to continue." },
         ],
       },
       {
         id: "python",
         title: "Python",
-        short: "alle Systeme · Python muss installiert sein",
+        short: "all systems · Python must be installed",
         systems: [],
-        when: "Diese Variante erfährt von jedem Wurf einen Wimpernschlag "
-          + "früher als die anderen, weil sie nicht nachfragt, sondern vom Board "
-          + "benachrichtigt wird. Beim Spielen merkt man den Unterschied nicht – "
-          + "extra dafür Python zu installieren lohnt sich also nicht. Nimm sie, "
-          + "wenn Python bei dir sowieso schon läuft.",
+        when: "This variant learns of each throw a blink earlier than the others, "
+          + "because it does not poll but is notified by the board. While "
+          + "playing you will not notice the difference – so it is not worth "
+          + "installing Python just for this. Use it if Python is already "
+          + "running on your machine anyway.",
         files: [
-          { name: "agent.py", need: "die Hauptdatei",
-            what: "Das eigentliche Programm. Es schickt deine Würfe hierher und "
-              + "gibt Start, Stop und Reset umgekehrt ans Board weiter. Beim Start "
-              + "zeigt es dir die Agent-ID an, die oben ins Feld gehört." },
-          { name: "board.py", need: "gehört dazu",
-            what: "Der zweite Teil des Programms, den agent.py beim Start braucht. "
-              + "Beide Dateien müssen im selben Ordner liegen, sonst geht es "
-              + "nicht los." },
-          { name: "start-agent.command", need: "zum Doppelklicken am Mac",
-            what: "Startet das Programm per Doppelklick. Einmal vorab nötig, "
-              + "damit der Mac die Datei öffnen darf: im Terminal "
-              + "chmod +x start-agent.command eingeben." },
-          { name: "start-agent-python.cmd", need: "zum Doppelklicken unter Windows",
-            what: "Startet das Programm per Doppelklick. Es sucht Python selbst und "
-              + "sagt Bescheid, wenn keines installiert ist." },
+          { name: "agent.py", need: "the main file",
+            what: "The program itself. It sends your throws here and passes Start, "
+              + "Stop and Reset on to the board. On start it shows you the agent ID "
+              + "that goes into the field above." },
+          { name: "board.py", need: "belongs with it",
+            what: "The second part of the program, which agent.py needs on start. "
+              + "Both files must be in the same folder, otherwise it will not "
+              + "start." },
+          { name: "start-agent.command", need: "to double-click on a Mac",
+            what: "Starts the program with a double-click. Needed once beforehand "
+              + "so the Mac may open the file: in Terminal enter "
+              + "chmod +x start-agent.command." },
+          { name: "start-agent-python.cmd", need: "to double-click on Windows",
+            what: "Starts the program with a double-click. It finds Python itself "
+              + "and tells you if none is installed." },
         ],
         links: [
-          { label: "Python herunterladen", href: "https://www.python.org/downloads/",
-            note: "Die offizielle Seite. Wichtig unter Windows: beim Installieren "
-              + "den Haken bei „Add python.exe to PATH“ setzen, sonst wird "
-              + "Python später nicht gefunden." },
+          { label: "Download Python", href: "https://www.python.org/downloads/",
+            note: "The official site. Important on Windows: when installing, tick "
+              + "“Add python.exe to PATH”, otherwise Python will not be found "
+              + "later." },
         ],
       },
     ],
@@ -241,42 +238,42 @@ export const MODES = [
 
 const STORE = "darts.link";
 
-/* Jeder Weg merkt sich sein eigenes Ziel. Frueher gab es nur eines fuer alle:
-   beim Umschalten stand dann die Board-Adresse in dem Feld, das eine Agent-ID
-   erwartet - und die vom WebTool erzeugte ID ueberschrieb die des Agenten. */
+/* Each mode remembers its own target. There used to be only one for all:
+   switching then left the board address in the field that expects an agent
+   ID - and the ID generated by the WebTool overwrote the agent's. */
 function load() {
   try {
     const v = JSON.parse(localStorage.getItem(STORE));
     if (v && v.mode) {
       const targets = v.targets || {};
-      if (v.target && !targets[v.mode]) targets[v.mode] = v.target;   // alter Stand
+      if (v.target && !targets[v.mode]) targets[v.mode] = v.target;   // old format
       return { mode: v.mode, targets };
     }
-  } catch (e) { /* nichts gespeichert oder privates Fenster */ }
-  const old = localStorage.getItem("boardHost");      // Stand vor den Transporten
-  // Wer zum ersten Mal kommt, hat meist kein Board am Netz: gleich spielbar statt "verbinde ..."
+  } catch (e) { /* nothing saved, or a private window */ }
+  const old = localStorage.getItem("boardHost");      // format from before the transports
+  // First-time visitors usually have no board on the network: playable right away instead of "connecting ..."
   return { mode: old ? "direct" : "manual", targets: { direct: old || UI.defaultHost } };
 }
 
 function save() {
-  try { localStorage.setItem(STORE, JSON.stringify(cfg)); } catch (e) { /* voll / privat */ }
+  try { localStorage.setItem(STORE, JSON.stringify(cfg)); } catch (e) { /* full / private */ }
 }
 
 let cfg = load();
 export const mode = () => cfg.mode;
 export const target = (id) => cfg.targets[id || cfg.mode] || "";
 export const modeSpec = (id) => MODES.find((m) => m.id === (id || cfg.mode)) || MODES[0];
-/* Ohne Board? Dann gibt es nichts zu verbinden und keine Board-Befehle. */
-/* Geht dieser Weg ueber die Agenten-Vermittlung? Download-Agent und WebTool
-   unterscheiden sich nur darin, wie die Agent-ID zustande kommt - im Browser
-   ist beides derselbe SSE-Strom unter dieser ID. */
+/* No board? Then there is nothing to connect and no board commands. */
+/* Does this mode go through the agent relay? Download agent and WebTool only
+   differ in how the agent ID comes about - in the browser both are the same
+   SSE stream under that ID. */
 export const isAgent = (id) => modeSpec(id).viaAgent === true;
 export const isManual = (id) => modeSpec(id).manual === true;
 
-/* ---------- Adressen ---------- */
+/* ---------- Addresses ---------- */
 
-/* "192.168.0.10" -> "http://192.168.0.10:3180", "https://board.x.de" bleibt.
-   Ohne Schema wird http angenommen, ohne Port der Standardport des Boards. */
+/* "192.168.0.10" -> "http://192.168.0.10:3180", "https://board.x.de" stays.
+   Without a scheme http is assumed, without a port the board's default port. */
 export function baseUrl(t) {
   const s = String(t == null ? target() : t).trim().replace(/\/+$/, "");
   if (!s) return "";
@@ -289,16 +286,16 @@ export function baseUrl(t) {
   }
 }
 
-/* Zeigt die Adresse auf ein Geraet im Heimnetz? Dann darf der Aufruf mit
-   targetAddressSpace angemeldet werden - siehe fetchOpts(). Erkannt wird, was
-   die Norm als "local" fuehrt: die privaten IPv4-Bereiche, das Linklokale,
-   IPv6-ULA und alles unter .local. Ein Name wie board.example.com faellt nicht
-   darunter: was dahintersteckt, weiss erst der Browser nach dem Aufloesen. */
+/* Does the address point to a device on the home network? Then the request
+   may be announced with targetAddressSpace - see fetchOpts(). Recognised is
+   what the spec lists as "local": the private IPv4 ranges, link-local,
+   IPv6 ULA and anything under .local. A name like board.example.com does not
+   count: what is behind it only the browser knows after resolving it. */
 export function addressSpace(t) {
   let h;
   try { h = new URL(baseUrl(t)).hostname.replace(/^\[|\]$/g, ""); } catch (e) { return null; }
-  // Derselbe Rechner. Die Norm fuehrt das als eigenen Bereich - "local" waere
-  // hier falsch, und ein falscher Wert laesst den Aufruf scheitern.
+  // The same machine. The spec lists this as its own space - "local" would be
+  // wrong here, and a wrong value makes the request fail.
   if (/^127\./.test(h) || h === "::1" || h === "localhost") return "loopback";
   if (/^10\./.test(h)
       || /^192\.168\./.test(h)
@@ -309,42 +306,41 @@ export function addressSpace(t) {
   return null;
 }
 
-/* Bequemlichkeit fuer alles, was nur wissen will: liegt das im eigenen Netz? */
+/* Convenience for anything that only wants to know: is this on our own network? */
 export const localAddress = (t) => addressSpace(t) !== null;
 
-/* Die Zusatzangaben fuer fetch.
+/* The extra options for fetch.
 
-   targetAddressSpace meldet dem Browser vorher an, in welchen Netzbereich
-   dieser Aufruf geht ("local" fuers Heimnetz, "loopback" fuer denselben
-   Rechner). Chrome fragt den Nutzer dann einmal um Erlaubnis - und
-   nimmt den Aufruf von der Mixed-Content-Sperre aus. Genau die war der Grund,
-   warum eine https-Seite bisher nicht an ein http-Board kam.
+   targetAddressSpace tells the browser in advance which network space this
+   request goes to ("local" for the home network, "loopback" for the same
+   machine). Chrome then asks the user for permission once - and exempts
+   the request from the mixed-content block. That block was exactly why an
+   https page could not reach an http board before.
 
-   Am Board muss dafuer nichts geaendert werden: die neue Local Network Access
-   hat das aeltere Verfahren abgeloest, das noch einen eigenen Kopf vom Geraet
-   verlangte (Access-Control-Allow-Private-Network). Browser, die die Angabe
-   nicht kennen, ueberlesen sie - ein unbekannter Eintrag in den fetch-Angaben
-   ist laut Norm einfach wirkungslos. */
+   Nothing has to change on the board: the new Local Network Access has
+   replaced the older scheme that still required a header from the device
+   (Access-Control-Allow-Private-Network). Browsers that do not know the option
+   skip it - an unknown entry in the fetch options has no effect according
+   to the spec. */
 function fetchOpts(extra) {
   const o = Object.assign({ mode: "cors" }, extra);
-  const raum = addressSpace();
-  if (raum) o.targetAddressSpace = raum;
+  const space = addressSpace();
+  if (space) o.targetAddressSpace = space;
   return o;
 }
 
-/* true, wenn der Browser diesen Aufruf als Mixed Content blocken wird.
+/* true if the browser will block this request as mixed content.
 
-   Bei einem Geraet im Heimnetz ist das kein sicheres Urteil mehr: Chrome laesst
-   den Aufruf mit der Anmeldung oben durch. Gewarnt wird deshalb nur noch, wo
-   wirklich keine Ausnahme greift - bei einem http-Namen ausserhalb des
-   Heimnetzes. */
+   For a device on the home network that is no longer a sure verdict: Chrome
+   lets the request through with the announcement above. So we only warn
+   where no exception applies - for an http name outside the home network. */
 export function mixedContent(t) {
   return location.protocol === "https:"
     && baseUrl(t).indexOf("http://") === 0
     && !localAddress(t);
 }
 
-/* ---------- Zustand ---------- */
+/* ---------- State ---------- */
 
 let snap = { link: "disconnected", mode: cfg.mode, target: target(), message: "", state: null };
 let gen = 0;
@@ -362,7 +358,7 @@ function set(link, message, state) {
 
 export const snapshot = () => snap;
 
-/* ---------- Verbinden ---------- */
+/* ---------- Connecting ---------- */
 
 export function connect(next) {
   disconnect();
@@ -372,11 +368,11 @@ export function connect(next) {
     save();
   }
   gen += 1;
-  // Von Hand: nichts zu oeffnen, nichts abzufragen. Der Zustand sagt das
-  // ausdruecklich, damit die Kopfzeile nicht "getrennt" meldet - getrennt ist
-  // hier ja kein Fehler, sondern die Wahl.
+  // By hand: nothing to open, nothing to poll. The state says so explicitly,
+  // so the header does not report "disconnected" - here disconnected is not
+  // an error but the choice made.
   if (isManual()) return set("manual", "");
-  if (!target()) return set("error", "Hier fehlt noch " + (isAgent() ? "die Agent-ID" : "die Adresse deines Boards"), null);
+  if (!target()) return set("error", "Still missing: " + (isAgent() ? "the agent ID" : "your board's address"), null);
   set("connecting", "");
   if (isAgent()) openAgent(gen);
   else openDirect(gen);
@@ -389,31 +385,31 @@ export function disconnect() {
   set("disconnected", "", null);
 }
 
-/* Beim Laden: war schon etwas eingestellt, gleich verbinden. */
+/* On load: if something was already set up, connect right away. */
 export function start() {
   if (isManual() || target()) connect();
   else set("disconnected", "", null);
 }
 
-/* ---------- Transport: direkt ---------- */
+/* ---------- Transport: direct ---------- */
 
 function openDirect(myGen) {
   const base = baseUrl();
-  if (!base) return set("error", "Mit dieser Adresse kann Darts Minigames nichts anfangen – ein Beispiel steht grau im Feld.", null);
+  if (!base) return set("error", "Darts Minigames cannot make sense of this address – there is an example in grey in the field.", null);
   let failed = 0;
 
   const tick = async () => {
     if (myGen !== gen) return;
     try {
       const r = await fetch(base + "/api/state", fetchOpts({ cache: "no-store" }));
-      if (!r.ok) throw new Error("Board antwortet mit HTTP " + r.status);
+      if (!r.ok) throw new Error("Board answers with HTTP " + r.status);
       const d = await r.json();
       if (myGen !== gen) return;
       failed = 0;
       set("connected", "", d);
     } catch (e) {
       if (myGen !== gen) return;
-      // Ein einzelner Aussetzer soll ein laufendes Spiel nicht aus der Anzeige werfen.
+      // A single dropout should not throw a running game off the display.
       if (snap.link === "connected" && (failed += 1) < 3) return;
       set("error", reason(e, base), null);
     }
@@ -423,20 +419,20 @@ function openDirect(myGen) {
   timer = setInterval(tick, Math.max(120, UI.pollMs || 350));
 }
 
-/* fetch meldet aus Sicherheitsgruenden nur "Failed to fetch" – der Grund ist aber
-   fast immer einer von zweien, und der Unterschied entscheidet, was zu tun ist. */
+/* For security reasons fetch only reports "Failed to fetch" – but the cause is
+   almost always one of two, and the difference decides what to do. */
 function reason(e, base) {
   const m = (e && e.message) || String(e);
   if (!/Failed to fetch|NetworkError|Load failed/i.test(m)) return m;
   if (mixedContent()) {
-    return "Der Browser lässt von dieser gesicherten Seite aus keine "
-      + "ungesicherte Verbindung dorthin zu. Nimm die Adresse, unter der du dein "
-      + "Board zuhause aufrufst – oder einen der beiden Agenten.";
+    return "The browser does not allow an insecure connection there from this "
+      + "secure page. Use the address you open your board with at home – "
+      + "or one of the two agents.";
   }
-  return "Unter " + base + " meldet sich nichts. Läuft dein Board, und stimmt die Adresse?";
+  return "Nothing answers at " + base + ". Is your board running, and is the address right?";
 }
 
-/* ---------- Transport: Agent ---------- */
+/* ---------- Transport: agent ---------- */
 
 function openAgent(myGen) {
   const code = target().trim().toUpperCase();
@@ -445,13 +441,13 @@ function openAgent(myGen) {
     if (myGen !== gen) return;
     let d;
     try { d = JSON.parse(ev.data); } catch (e) { return; }
-    if (!d.agent) return set("connecting", "warte auf den Agenten mit der ID " + code, null);
-    // Agent meldet sich, das Board dahinter aber nicht: das ist ein eigener Zustand
-    // und keine fehlende Verbindung – sonst sucht man an der falschen Stelle.
+    if (!d.agent) return set("connecting", "waiting for the agent with ID " + code, null);
+    // The agent reports in, but the board behind it does not: that is a state
+    // of its own and not a missing connection – otherwise you look in the wrong place.
     if (d.board && d.board !== "connected") {
       return set(d.board === "error" ? "error" : "connecting",
-        "Der Agent ist da, sein Board "
-        + (d.board === "error" ? "meldet einen Fehler" : "verbindet sich gerade")
+        "The agent is there, its board "
+        + (d.board === "error" ? "reports an error" : "is connecting")
         + (d.message ? ": " + d.message : ""), null);
     }
     set("connected", "", d.state || null);
@@ -463,31 +459,31 @@ function openAgent(myGen) {
   };
 }
 
-/* EventSource verraet nie, woran es lag. Also einmal nachfragen – sonst heisst
-   jeder Fehler "Server weg", auch ein vertippter Code. */
+/* EventSource never tells what went wrong. So ask once – otherwise every
+   error reads "server gone", even a mistyped code. */
 async function agentReason(code) {
   try {
     const r = await fetch("/api/state?code=" + encodeURIComponent(code), { cache: "no-store" });
     if (r.status === 400) {
-      // Der Server laesst 6 bis 16 Zeichen zu (CODE_RE). Hier stand frueher
-      // "4 bis 12" - wer sich danach richtete, kam nicht weiter.
-      return "Mit der ID \"" + code + "\" stimmt etwas nicht – sie besteht aus "
-        + "6 bis 16 Buchstaben und Ziffern. Der Agent zeigt sie dir in seinem "
-        + "Fenster an.";
+      // The server accepts 6 to 16 characters (CODE_RE). This used to say
+      // "4 to 12" - anyone following that got nowhere.
+      return "Something is wrong with the ID \"" + code + "\" – it consists of "
+        + "6 to 16 letters and digits. The agent shows it to you in its "
+        + "window.";
     }
-    if (r.ok) return "Verbindung unterbrochen, es geht gleich von selbst weiter";
-    return "Darts Minigames meldet einen Fehler (" + r.status + ")";
+    if (r.ok) return "Connection interrupted, it will resume by itself in a moment";
+    return "Darts Minigames reports an error (" + r.status + ")";
   } catch (e) {
-    return "Darts Minigames selbst ist gerade nicht erreichbar – an deinem Agenten "
-      + "liegt es nicht. Versuch es in einem Moment noch einmal.";
+    return "Darts Minigames itself cannot be reached right now – it is not your "
+      + "agent. Try again in a moment.";
   }
 }
 
-/* ---------- Befehle ans Board ---------- */
+/* ---------- Commands to the board ---------- */
 
-/* start | stop | reset – das Board erwartet PUT fuer start/stop und POST fuer reset. */
+/* start | stop | reset – the board expects PUT for start/stop and POST for reset. */
 export async function boardCmd(cmd) {
-  if (isManual()) throw new Error("ohne angebundenes Board gibt es nichts zu starten oder zu stoppen");
+  if (isManual()) throw new Error("without a connected board there is nothing to start or stop");
   if (isAgent()) {
     const r = await fetch("/api/cmd", {
       method: "POST",
@@ -500,6 +496,6 @@ export async function boardCmd(cmd) {
   }
   const r = await fetch(baseUrl() + "/api/" + cmd,
     fetchOpts({ method: cmd === "reset" ? "POST" : "PUT" }));
-  if (!r.ok) throw new Error("dein Board meldet einen Fehler (" + r.status + ")");
+  if (!r.ok) throw new Error("your board reports an error (" + r.status + ")");
   return { ok: true };
 }

@@ -1,16 +1,15 @@
-/* Farbschlacht – Kleckse faerben die Scheibe, spaeter geworfen uebermalt frueher.
-   Die Flaeche wird auf einem unsichtbaren Canvas ausgezaehlt; dadurch stimmen
-   Ueberlappungen exakt. */
+/* Paint Battle – splats colour the board, later darts paint over earlier ones.
+   The area is counted on an invisible canvas, so overlaps are exact. */
 import { areaGame } from "../core/area.js";
 import { coordsOf, R } from "../core/board.js";
 import { svg } from "../core/dom.js";
 import { GAME } from "../config.js";
 
-const C = GAME.farbe;
+const C = GAME.paint;
 
-/* Zufaellige Klecksform als Radien ueber C.blobPoints Winkel. Anschliessend werden alle
-   Radien so skaliert, dass die Flaeche exakt der eines Kreises mit Radius 1 entspricht –
-   jeder Klecks deckt dieselbe Flaeche ab, egal wie ausgebeult er ist. */
+/* Random splat shape as radii over C.blobPoints angles. All radii are then scaled so
+   that the area is exactly that of a circle with radius 1 – every splat covers the
+   same area, however bumpy it is. */
 function blobShape() {
   const n = C.blobPoints;
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -24,7 +23,7 @@ function blobShape() {
   const dth = (2 * Math.PI) / n;
   let area = 0;                                       // 1/2 * Σ r_i * r_(i+1) * sin(Δθ)
   for (let i = 0; i < n; i++) area += 0.5 * r[i] * r[(i + 1) % n] * Math.sin(dth);
-  const s = Math.sqrt(Math.PI / area);                // auf Kreisflaeche normieren
+  const s = Math.sqrt(Math.PI / area);                // normalise to the area of a circle
   return Array.from(r, (v) => v * s);
 }
 
@@ -38,19 +37,19 @@ function blobPoints(b) {
 }
 
 export default areaGame({
-  id: "farbe",
-  title: "Farbschlacht",
+  id: "paint",
+  title: "Paint Battle",
   icon: "drop",
   group: "mini",
-  blurb: "Zwei Spieler färben die Scheibe ein – wer am Ende mehr Fläche hält, gewinnt.",
+  blurb: "Two players paint the board – whoever holds more area at the end wins.",
   roundsDef: C.rounds,
   rules: [
-    "Ausbullen entscheidet, wer beginnt. Gespielt werden 2–5 Runden je Spieler (Aufnahmen zu 3 Pfeilen).",
-    "Jeder Pfeil färbt einen Klecks um den Einschlag in Spielerfarbe. Alle Kleckse haben dieselbe Fläche, nur unterschiedliche Form.",
-    "Wirfst du in gegnerische Farbe, übermalst du sie – später geworfen liegt immer oben.",
-    "Kleckse am Rand werden an der Scheibenkante abgeschnitten und bringen weniger.",
-    "Ein Pfeil neben die Scheibe färbt nichts, zählt aber als verbraucht.",
-    "Wer am Ende mehr Fläche hält, gewinnt.",
+    "A bull-off decides who throws first. Each player plays 2–5 rounds (visits of 3 darts).",
+    "Every dart paints a splat in the player's colour around where it lands. All splats have the same area, just different shapes.",
+    "Throw into your opponent's colour and you paint over it – the later dart is always on top.",
+    "Splats at the edge are cut off at the rim of the board and are worth less.",
+    "A dart off the board paints nothing but still counts as thrown.",
+    "Whoever holds more area at the end wins.",
   ],
 
   init() {
@@ -59,14 +58,14 @@ export default areaGame({
     this.cx = this.cv.getContext("2d", { willReadFrequently: true });
   },
 
-  // jeder Pfeil behaelt seine Form, auch beim Verschieben
+  // every dart keeps its shape, even when it is moved
   dartOf(t, p) {
     if (!t._shape) t._shape = blobShape();
     const c = coordsOf(t);
     return { p, x: c.x || 0, y: c.y || 0, shape: t._shape };
   },
 
-  /* Flaechen auszaehlen: Spieler A rot, Spieler B gruen als reine Zaehlfarben. */
+  /* Count the areas: Player A red, Player B green, purely as counting colours. */
   count(blobs) {
     const cx = this.cx, s = C.px / 2;
     cx.clearRect(0, 0, C.px, C.px);
@@ -96,8 +95,8 @@ export default areaGame({
   },
 
   paint(layer) {
-    layer.appendChild(svg("defs", {}, `<clipPath id="farbeClip"><circle r="${R.dOut}"/></clipPath>`));
-    const g = svg("g", { "clip-path": "url(#farbeClip)", opacity: C.opacity });
+    layer.appendChild(svg("defs", {}, `<clipPath id="paintClip"><circle r="${R.dOut}"/></clipPath>`));
+    const g = svg("g", { "clip-path": "url(#paintClip)", opacity: C.opacity });
     this.live().forEach((b) => g.appendChild(svg("polygon", {
       points: blobPoints(b).map(([x, y]) => `${x},${-y}`).join(" "), fill: this.col(b.p),
     })));

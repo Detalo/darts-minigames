@@ -1,7 +1,7 @@
-/* Fightclub – zwei Spieler, je zwei eigene Felder.
-   Trifft ein Spieler ein Feld des Gegners, kostet das Leben (Single 1, Double 2,
-   Triple 3). Trifft er ein eigenes Feld, heilt es ihn um denselben Betrag.
-   Alle X Runden werden neue Felder ausgelost. Wer auf 0 Leben faellt, verliert. */
+/* Fight Club – two players, two numbers of their own each.
+   Hitting one of the opponent's numbers costs them lives (Single 1, Double 2,
+   Triple 3). Hitting one of your own heals you by the same amount.
+   Every X rounds new numbers are drawn. Whoever drops to 0 lives loses. */
 import { defineGame, OTHER } from "../core/game.js";
 import { ORDER, R, nameOf, numberWedge, segOf } from "../core/board.js";
 import { play } from "../core/sound.js";
@@ -9,25 +9,25 @@ import { GAME, UI } from "../config.js";
 
 export default defineGame({
   id: "fight",
-  title: "Fightclub",
+  title: "Fight Club",
   icon: "swords",
   group: "mini",
-  blurb: "Je zwei eigene Felder: der Gegner nimmt dir Leben, eigene Treffer heilen.",
+  blurb: "Two numbers each: your opponent takes your lives, hits on your own heal you.",
   rules: [
-    "Jeder Spieler besitzt zwei Felder (Zahlen), die auf der Scheibe farbig markiert sind.",
-    "Triffst du ein Feld des Gegners, verliert er Leben: Single 1, Double 2, Triple 3.",
-    "Triffst du ein eigenes Feld, heilst du dich um denselben Betrag – höchstens bis zu den Startleben.",
-    "Alle X Runden werden neue Felder ausgelost (einstellbar). Eine Runde ist eine Aufnahme je Spieler.",
-    "Bull und Bullseye gehören zu keinem Feld und bleiben wirkungslos.",
-    "Wer auf 0 Leben fällt, verliert.",
+    "Each player owns two numbers, marked in their colour on the board.",
+    "Hit one of your opponent's numbers and they lose lives: Single 1, Double 2, Triple 3.",
+    "Hit one of your own and you heal by the same amount – up to your starting lives at most.",
+    "Every X rounds new numbers are drawn (configurable). A round is one visit per player.",
+    "Bull and Bullseye belong to nobody and have no effect.",
+    "Whoever drops to 0 lives loses.",
   ],
   setup: [
-    { key: "lives", type: "select", label: "Leben", options: [3, 5, 7, 10, 15], def: GAME.fight.lives },
-    { key: "rotate", type: "select", label: "Feldwechsel alle", suffix: "Runden",
+    { key: "lives", type: "select", label: "Lives", options: [3, 5, 7, 10, 15], def: GAME.fight.lives },
+    { key: "rotate", type: "select", label: "New numbers every", suffix: "rounds",
       options: [1, 2, 3, 5, 99], def: GAME.fight.rotate },
   ],
   stats: [{ key: "life", kind: "big", init: "5 ♥", color: true }, { key: "fields", kind: "nums" }],
-  side: { title: "Aufnahmen", kind: "list" },
+  side: { title: "Visits", kind: "list" },
 
   newState(cfg) {
     return { max: cfg.lives, hp: [cfg.lives, cfg.lives], fields: this.rollFields(), round: 1, log: [] };
@@ -45,15 +45,15 @@ export default defineGame({
     return [0, 1].map((p) => `${this.name(p)}: ${this.g.fields[p].join(" & ")}`).join(" · ");
   },
 
-  // Vier verschiedene Zahlen ziehen: zwei je Spieler.
+  // Draw four different numbers: two per player.
   rollFields() {
     const pool = ORDER.slice();
     const pick = Array.from({ length: 4 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     return [[pick[0], pick[1]], [pick[2], pick[3]]];
   },
 
-  /* ---------- Wirkung eines Pfeils ----------
-     Bull zaehlt zu keinem Feld und bleibt wirkungslos. */
+  /* ---------- Effect of a dart ----------
+     Bull belongs to nobody and has no effect. */
   effect(t, thrower) {
     const s = segOf(t), n = s.number || 0, m = s.multiplier || 0;
     if (!n || !m || n === 25) return null;
@@ -63,7 +63,7 @@ export default defineGame({
     return null;
   },
 
-  // Leben nach der laufenden Aufnahme (Vorschau, ohne sie festzuschreiben)
+  // Lives after the current visit (preview, without committing it)
   preview() {
     const g = this.g, hp = g.hp.slice();
     this.pending.forEach((t) => {
@@ -74,13 +74,13 @@ export default defineGame({
     return hp;
   },
 
-  // Wirkung des Pfeils hoerbar machen
+  // Make the dart's effect audible
   onDart(t) {
     const e = this.effect(t, this.g.thrower);
     if (e) play(e.kind === "heal" ? "heal" : "hurt");
   },
 
-  /* ---------- Aufnahme ---------- */
+  /* ---------- Visit ---------- */
   onTurn(darts) {
     const g = this.g;
     let dmg = 0, heal = 0;
@@ -96,28 +96,28 @@ export default defineGame({
 
     const dead = g.hp.findIndex((l) => l <= 0);
     if (dead >= 0) {
-      this.finish(this.name(OTHER(dead)) + " gewinnt",
-        `${this.name(dead)} ist bei 0 Leben · Runde ${g.round}`);
+      this.finish(this.name(OTHER(dead)) + " wins",
+        `${this.name(dead)} is on 0 lives · Round ${g.round}`);
       return null;
     }
-    const sub = [dmg && `${dmg} Schaden`, heal && `${heal} geheilt`].filter(Boolean).join(" · ");
-    return { sub: sub || "keine Wirkung" };
+    const sub = [dmg && `${dmg} damage`, heal && `${heal} healed`].filter(Boolean).join(" · ");
+    return { sub: sub || "no effect" };
   },
 
-  /* ---------- Runde ---------- */
+  /* ---------- Round ---------- */
   onRound(turns, msg) {
     const g = this.g;
     g.round++;
     g.thrower = g.starter;
-    if ((g.round - 1) % g.rotate === 0) {          // neue Felder auslosen
+    if ((g.round - 1) % g.rotate === 0) {          // draw new numbers
       g.fields = this.rollFields();
-      return this.next("Neue Felder", this.fieldNote(), "win");
+      return this.next("New numbers", this.fieldNote(), "win");
     }
-    this.next(this.name(g.thrower) + " ist dran",
-      `Runde ${g.round} · ` + ((msg && msg.sub) || "Scheibe ist frei"));
+    this.next(this.name(g.thrower) + " to throw",
+      `Round ${g.round} · ` + ((msg && msg.sub) || "board is clear"));
   },
 
-  /* ---------- Anzeige ---------- */
+  /* ---------- Display ---------- */
   paint(layer) {
     const g = this.g;
     [0, 1].forEach((p) => g.fields[p].forEach((num) => {
@@ -126,14 +126,14 @@ export default defineGame({
     }));
   },
 
-  phaseText() { return this.g.phase === "done" ? "K.o." : `Runde ${this.g.round}`; },
+  phaseText() { return this.g.phase === "done" ? "K.O." : `Round ${this.g.round}`; },
 
   turnText() {
     const g = this.g;
-    if (g.phase === "done") return "Sieger: " + this.name(g.hp[0] > 0 ? 0 : 1);
+    if (g.phase === "done") return "Winner: " + this.name(g.hp[0] > 0 ? 0 : 1);
     const next = g.rotate - ((g.round - 1) % g.rotate);
-    return `${this.name(g.thrower)} ist dran (${this.pending.length} / ${UI.dartsPerTurn} Pfeile) · ` +
-      `Feldwechsel in ${next} ${next === 1 ? "Runde" : "Runden"}`;
+    return `${this.name(g.thrower)} to throw (${this.pending.length} / ${UI.dartsPerTurn} darts) · ` +
+      `new numbers in ${next} ${next === 1 ? "round" : "rounds"}`;
   },
 
   stat(p) {
@@ -161,7 +161,7 @@ export default defineGame({
     const heal = e.kind === "heal";
     return {
       main: `<span style="color:${heal ? UI.good : UI.bad}">${heal ? "+" : "−"}${e.amount}</span>`,
-      sub: `${nameOf(t)} · ${heal ? "geheilt" : this.name(e.who)}`,
+      sub: `${nameOf(t)} · ${heal ? "healed" : this.name(e.who)}`,
     };
   },
 });

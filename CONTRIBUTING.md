@@ -16,7 +16,7 @@ There is no build step and nothing to install. The front end is plain ES modules
 
 - **A new game mode** is one file in `static/games/` plus one line in
   `static/games/index.js`. Start from `golf.js` or `fight.js`.
-  [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md) explains the structure.
+  [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) explains the structure.
 - **Test without a board** from the browser console with `darts.show("<id>")` and
   `darts.feed({ throws: [...] })`; `darts.feed({ throws: [] })` is the takeout.
 - **Keep it dependency-free:** standard library on the server, no frameworks or

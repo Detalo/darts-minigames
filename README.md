@@ -2,7 +2,7 @@
 
 **Ten darts games in the browser, with an [Autodarts](https://autodarts.io) board or just your mouse.**
 
-![Farbschlacht in progress](docs/images/game.png)
+![Paint Battle in progress](docs/images/game.png)
 
 Play a straight 501, or paint the board in your colour, defend a castle and roll
 for the jack. Two players at one board, or online against a friend.
@@ -12,15 +12,15 @@ for the jack. Two players at one board, or online against a friend.
 | | Game | What happens |
 |---|---|---|
 | **Classics** | 501 | Bull off, then count down from 501. |
-| | Sperrzahl | 501 with a twist: each round one number is drawn and blocked. |
-| | Dart-Golf | 18 holes, hole N is number N. Fewest points wins. |
-| | Finish-Duell | Same score left, one visit each to check out. The closer you get, the more points. |
-| **Mini-games** | Farbschlacht | Every dart splashes paint. Most of the board in your colour wins. |
-| | Eroberung | Each spot on the board belongs to the nearest dart. Hold the most ground. |
-| | Fightclub | Two fields each: hit theirs to take a life, hit yours to heal. |
+| | Lockout | 501 with a twist: each round one number is drawn and blocked. |
+| | Darts Golf | 18 holes, hole N is number N. Fewest points wins. |
+| | Finish Duel | Same score left, one visit each to check out. The closer you get, the more points. |
+| **Mini-games** | Paint Battle | Every dart splashes paint. Most of the board in your colour wins. |
+| | Conquest | Each spot on the board belongs to the nearest dart. Hold the most ground. |
+| | Fight Club | Two fields each: hit theirs to take a life, hit yours to heal. |
 | | Boccia | Ten rounds. Every ball closer to the jack than their best one scores. |
-| | Turmverteidigung | The bull is your castle. Enemies march in over the numbers. |
-| | Ansage | Your first dart is the call, the next ones must hit the same field. Hit fields burn out. |
+| | Tower Defence | The bull is your castle. Enemies march in over the numbers. |
+| | Call Shot | Your first dart is the call, the next ones must hit the same field. Hit fields burn out. |
 
 ## Play in a minute
 
@@ -40,10 +40,10 @@ for the jack. Two players at one board, or online against a friend.
 
 ## More
 
-- [Connect a board](docs/ANBINDUNG.md)
+- [Connect a board](docs/CONNECTING.md)
 - [Host it for others](deploy/README.md)
-- [How it works and how to add a game](docs/ENTWICKLUNG.md)
+- [How it works and how to add a game](docs/DEVELOPMENT.md)
 - [Privacy and security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
-The interface and the guides are in German. Licence: [MIT](LICENSE). Not affiliated
+Licence: [MIT](LICENSE). Not affiliated
 with Autodarts.

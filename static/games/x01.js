@@ -1,4 +1,4 @@
-/* 501 – klassisch, mit Ausbullen und wahlweise Double-Out. */
+/* 501 – classic, with a bull-off and optional Double-Out. */
 import { defineGame, OTHER } from "../core/game.js";
 import { nameOf, scoreOf, segOf } from "../core/board.js";
 import { play } from "../core/sound.js";
@@ -8,23 +8,23 @@ export default defineGame({
   id: "x01",
   title: String(GAME.x01.start),
   icon: "countdown",
-  group: "klassisch",
-  blurb: `Klassisch für zwei Spieler: Ausbullen, dann von ${GAME.x01.start} herunter.`,
+  group: "classic",
+  blurb: `The classic for two players: bull-off, then count down from ${GAME.x01.start}.`,
   rules: [
-    "Ausbullen: je ein Pfeil, näher am Bull beginnt.",
-    "Beide starten bei 501, jede Aufnahme (3 Pfeile) wird abgezogen.",
-    "Wer zuerst genau 0 erreicht, gewinnt das Leg – mit Double-Out muss der letzte Pfeil ein Doppel sein (Bullseye zählt als Doppel).",
-    "Bust: unter 0, genau 1 (bei Double-Out) oder 0 ohne Doppel – der Stand vor der Aufnahme bleibt, die restlichen Pfeile verfallen.",
-    "Das nächste Leg beginnt der Verlierer des vorigen.",
+    "Bull-off: one dart each, closest to the bull throws first.",
+    "Both start on 501; each visit (3 darts) is subtracted.",
+    "First to reach exactly 0 wins the leg – with Double-Out the last dart must be a double (Bullseye counts as a double).",
+    "Bust: below 0, exactly 1 (with Double-Out) or 0 without a double – the score reverts to before the visit and the remaining darts are lost.",
+    "The loser of the previous leg throws first in the next one.",
   ],
   setup: [{ key: "doubleOut", type: "check", label: "Double-Out", def: true }],
   stats: [
     { key: "score", kind: "big", init: 501 },
-    { key: "avg", kind: "small", init: "Ø –" },
+    { key: "avg", kind: "small", init: "Avg –" },
     { key: "legs", kind: "small", init: "Legs 0" },
   ],
-  side: { title: "Aufnahmen", kind: "list" },
-  buttons: [{ key: "newLeg", label: "Neues Leg", hidden: true, on() { this.nextLeg(); } }],
+  side: { title: "Visits", kind: "list" },
+  buttons: [{ key: "newLeg", label: "New leg", hidden: true, on() { this.nextLeg(); } }],
 
   newState(cfg) {
     return { score: [cfg.start, cfg.start], darts: [0, 0], legs: [0, 0],
@@ -47,15 +47,15 @@ export default defineGame({
   nextLeg() {
     this.resetLeg(this.g.legLoser);
     this.g.phase = "play";
-    this.next(this.name(this.g.thrower) + " beginnt", this.title + " – los geht's");
+    this.next(this.name(this.g.thrower) + " to throw first", this.title + " – game on");
   },
 
   startNote() { return this.title; },
 
-  /* ---------- Wertung ---------- */
+  /* ---------- Scoring ---------- */
   isDouble(t) { return (segOf(t).multiplier || 0) === 2; },
 
-  // Aufnahme durchrechnen: Reststand, Bust und Checkout
+  // Work out the visit: remaining score, bust and checkout
   evalTurn(darts) {
     const g = this.g;
     let rest = g.turnStart, bust = false, out = false, used = 0;
@@ -69,15 +69,15 @@ export default defineGame({
     return { rest, bust, out, used };
   },
 
-  // Bust/Checkout sofort melden, sobald der Pfeil erkannt wird
+  // Announce bust/checkout as soon as the dart is detected
   onDart() {
     const g = this.g;
     const e = this.evalTurn(this.pending);
     const key = e.bust ? "bust" : e.out ? "out" : "";
     if (!key || key === g.said) return;
     g.said = key;
-    if (e.bust) { this.flash("BUST", `${this.name(g.thrower)} bleibt bei ${g.turnStart}`); play("miss"); }
-    else { this.flash("Checkout!", `${this.name(g.thrower)} gewinnt das Leg`); play("win"); }
+    if (e.bust) { this.flash("BUST", `${this.name(g.thrower)} stays on ${g.turnStart}`); play("miss"); }
+    else { this.flash("Checkout!", `${this.name(g.thrower)} wins the leg`); play("win"); }
   },
 
   onTurnEnd(darts) {
@@ -89,31 +89,31 @@ export default defineGame({
       bust: e.bust, rest: g.score[g.thrower] });
     g.said = "";
 
-    if (e.out) {                                  // Leg gewonnen
+    if (e.out) {                                  // leg won
       g.legs[g.thrower]++;
-      g.legLoser = OTHER(g.thrower);              // Verlierer beginnt das naechste Leg
-      this.finish(this.name(g.thrower) + " gewinnt das Leg",
-        `Legs ${g.legs[0]} : ${g.legs[1]} · "Neues Leg" startet die nächste Runde`);
+      g.legLoser = OTHER(g.thrower);              // the loser throws first in the next leg
+      this.finish(this.name(g.thrower) + " wins the leg",
+        `Legs ${g.legs[0]} : ${g.legs[1]} · "New leg" starts the next one`);
       return;
     }
 
     g.thrower = OTHER(g.thrower);
     g.turnStart = g.score[g.thrower];
-    this.next(this.name(g.thrower) + " ist dran", `Rest ${g.score[g.thrower]} · Scheibe ist frei`);
+    this.next(this.name(g.thrower) + " to throw", `${g.score[g.thrower]} left · board is clear`);
   },
 
-  /* ---------- Anzeige ---------- */
-  // Der Knopf haengt allein am Zustand – so stimmt er auch nach "Aufnahme zurueck".
+  /* ---------- Display ---------- */
+  // The button depends only on the state – so it is still right after "Undo visit".
   afterRender() { this.el("NewLeg").hidden = this.g.phase !== "done"; },
 
-  phaseText() { return this.g.phase === "done" ? "Leg beendet" : this.title; },
+  phaseText() { return this.g.phase === "done" ? "Leg over" : this.title; },
 
   turnText() {
     const g = this.g;
     if (g.phase === "done") return "–";
     const e = this.evalTurn(this.pending);
-    return `${this.name(g.thrower)} ist dran (${this.pending.length} / ${UI.dartsPerTurn} Pfeile)` +
-      (this.pending.length ? (e.bust ? " · BUST" : ` · Rest ${e.rest}`) : "");
+    return `${this.name(g.thrower)} to throw (${this.pending.length} / ${UI.dartsPerTurn} darts)` +
+      (this.pending.length ? (e.bust ? " · BUST" : ` · ${e.rest} left`) : "");
   },
 
   stat(p) {
@@ -123,7 +123,7 @@ export default defineGame({
     return {
       score: bull ? g.start : live,
       legs: "Legs " + g.legs[p],
-      avg: "Ø " + (g.darts[p] ? ((g.start - g.score[p]) / g.darts[p] * 3).toFixed(1) : "–"),
+      avg: "Avg " + (g.darts[p] ? ((g.start - g.score[p]) / g.darts[p] * 3).toFixed(1) : "–"),
     };
   },
 

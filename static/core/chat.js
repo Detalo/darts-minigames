@@ -1,34 +1,34 @@
-/* Chat zwischen den beiden Spielern einer Online-Lobby.
+/* Chat between the two players of an online lobby.
 
-   Sichtbar ist er nur, solange man online ist: unten rechts eine Sprechblase,
-   ein Klick klappt das Fenster auf. Waehrend eines lokalen Spiels gibt es nichts
-   zu schreiben, also steht dort auch nichts im Weg.
+   It is only visible while you are online: a speech bubble in the bottom right,
+   a click opens the window. During a local game there is nothing to write,
+   so nothing gets in the way there either.
 
-   Der Chat nimmt denselben Weg wie der Spielstand (core/lobby.js, Endpunkt
-   /api/lobby/send und der SSE-Strom zurueck) und bekommt auch dieselbe
-   Behandlung fuer Abrisse: der Server hebt die letzten Zeilen auf und liefert
-   sie beim Verbinden mit replay=true nach. Ein F5 mitten im Gespraech kostet
-   also nichts, und was doppelt ankommt, hat lobby.js schon an der laufenden
-   Nummer aussortiert.
+   The chat takes the same route as the game state (core/lobby.js, endpoint
+   /api/lobby/send and the SSE stream back) and gets the same treatment
+   for dropouts: the server keeps the last lines and sends them again on
+   connect with replay=true. So an F5 mid-conversation costs nothing, and
+   whatever arrives twice lobby.js has already sorted out by the sequence
+   number.
 
-   Anders als beim Spielstand wird die eigene Zeile **nicht** sofort lokal
-   angezeigt, sondern erst, wenn sie ueber den Strom zurueckkommt. Das ist einen
-   Wimpernschlag langsamer und dafuer ehrlich: im Fenster steht nur, was der
-   Server auch wirklich angenommen hat. */
+   Unlike the game state, your own line is **not** shown locally right away,
+   only once it comes back over the stream. That is a blink slower and
+   honest in return: the window only shows what the server really
+   accepted. */
 import { UI } from "../config.js";
 import { $, esc } from "./dom.js";
 import * as lobby from "./lobby.js";
 import { notePeerName, playerName } from "./players.js";
 import { play } from "./sound.js";
 
-const MAX_LINES = 200;        // im Fenster; der Server haelt ohnehin weniger vor
+const MAX_LINES = 200;        // in the window; the server keeps fewer anyway
 
 let open = false;
 let unread = 0;
 let lastPeers = 0;
 
-const uhr = (t) => new Date((t || Date.now() / 1000) * 1000)
-  .toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+const clock = (t) => new Date((t || Date.now() / 1000) * 1000)
+  .toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 function atBottom() {
   const el = $("chatLog");
@@ -44,30 +44,30 @@ function add(html) {
   if (stick || open) toBottom();
 }
 
-/* Eine Zeile vom Menschen. Die Spielerfarbe kommt aus dem Platz (0/1), damit
-   man im Vorbeischauen sieht, wer geschrieben hat. */
+/* A line from a person. The player colour comes from the slot (0/1), so
+   you can see at a glance who wrote it. */
 function line(msg) {
   const own = !!msg.own;
   const p = msg.i === 1 ? 1 : 0;
-  const wer = msg.name || playerName(p);
-  // "fresh" laesst die Zeile hereinfahren. Nachgeliefertes bekommt es nicht:
-  // nach einem Neuladen faehrt sonst der ganze Verlauf auf einmal herein.
+  const who = msg.name || playerName(p);
+  // "fresh" slides the line in. Replayed lines do not get it:
+  // otherwise after a reload the whole history would slide in at once.
   return `<div class="cmsg ${own ? "own" : "them"} p${p}${msg.replay ? "" : " fresh"}">`
-    + `<span class="cwho">${esc(wer)}</span>`
+    + `<span class="cwho">${esc(who)}</span>`
     + `<span class="ctext">${esc(msg.text)}</span>`
-    + `<span class="ctime">${esc(uhr(msg.t))}</span></div>`;
+    + `<span class="ctime">${esc(clock(msg.t))}</span></div>`;
 }
 
-/* Eine Zeile vom System (jemand kommt, jemand geht). */
+/* A line from the system (someone comes, someone goes). */
 function note(text) { return `<div class="cnote fresh">${esc(text)}</div>`; }
 
-/* ---------- Aufpoppen am Rand ----------
-   Eine hereinkommende Nachricht steht ein paar Sekunden ueber der Sprechblase,
-   damit man sie mitbekommt, ohne den Blick von der Scheibe zu nehmen. Nur bei
-   geschlossenem Fenster – ist es offen, steht die Zeile ja schon da.
+/* ---------- Pop-ups at the edge ----------
+   An incoming message stays above the speech bubble for a few seconds,
+   so you notice it without taking your eyes off the board. Only with
+   the window closed – if it is open, the line is already there.
 
-   Mehrere kurz hintereinander stapeln sich (die neueste unten) und laufen jede
-   fuer sich ab; wer die letzte ueberschriebe, verschluckte die davor. */
+   Several in quick succession stack up (newest at the bottom) and each expires
+   on its own; overwriting the last one would swallow the ones before. */
 const POPS_MAX = 3;
 
 function pop(msg) {
@@ -78,8 +78,8 @@ function pop(msg) {
   el.className = "chatPop p" + (msg.i === 1 ? 1 : 0);
   el.innerHTML = `<span class="cwho">${esc(msg.name || playerName(msg.i === 1 ? 1 : 0))}</span>`
     + `<span class="ctext">${esc(msg.text)}</span>`;
-  // Ein Klick fuehrt dahin, wo man antworten kann - das ist die naheliegende
-  // Bewegung, wenn da gerade etwas aufgeploppt ist.
+  // A click leads to where you can reply - the obvious move when something
+  // has just popped up.
   el.onclick = () => { drop(el); setOpen(true); };
   box.appendChild(el);
   while (box.children.length > POPS_MAX) drop(box.firstElementChild, true);
@@ -90,8 +90,8 @@ function drop(el, now) {
   if (!el || !el.parentNode) return;
   clearTimeout(el._t);
   if (now) return el.remove();
-  // Erst ausblenden, dann wegnehmen. Laeuft die Bewegung nicht (Einstellung aus
-  // oder das System mag keine), greift der Zeitgeber trotzdem.
+  // Fade out first, then remove. If the motion does not run (setting off,
+  // or the system prefers none), the timer still kicks in.
   el.classList.add("go");
   setTimeout(() => el.remove(), 260);
 }
@@ -101,12 +101,12 @@ function dropAll() {
   if (box) [...box.children].forEach((el) => drop(el, true));
 }
 
-/* Die Kopfzeile des Fensters: mit wem man da schreibt. */
+/* The window's header: who you are writing to. */
 function head() {
   const snap = lobby.snapshot();
   $("chatPeer").textContent = snap.mode === "off" ? "Chat"
-    : snap.together ? "Chat mit " + playerName(snap.index === 0 ? 1 : 0)
-    : "Chat – noch niemand da";
+    : snap.together ? "Chat with " + playerName(snap.index === 0 ? 1 : 0)
+    : "Chat – nobody here yet";
 }
 
 function setUnread(n) {
@@ -119,24 +119,24 @@ function setUnread(n) {
 
 function setOpen(v) {
   open = v;
-  if (open) dropAll();                    // im Fenster steht alles ohnehin
+  if (open) dropAll();                    // the window shows everything anyway
   $("chat").classList.toggle("open", open);
   $("chatBubble").setAttribute("aria-expanded", open ? "true" : "false");
   if (open) { setUnread(0); toBottom(); $("chatText").focus(); }
 }
 
-/* ---------- Anbindung an die Lobby ---------- */
+/* ---------- Hooking into the lobby ---------- */
 
 lobby.onMessage((msg) => {
   if (!msg) return;
-  // Alles, was kein Chat ist (die Vorstellung "so heisse ich", ein Spielstand),
-  // kann den Namen des anderen mitbringen – players.js hat ihn dann schon
-  // uebernommen, denn dessen Modul wird vor diesem geladen. Also Kopfzeile neu.
+  // Anything that is not chat (the "this is my name" introduction, a game state)
+  // can bring the other player's name – players.js has already taken it
+  // over, because its module is loaded before this one. So redraw the header.
   if (msg.kind !== "chat") return head();
   if (!msg.own) notePeerName(msg.i === 1 ? 1 : 0, msg.name);
   add(line(msg));
   head();
-  if (msg.own || msg.replay) return;      // eigenes und Nachgeliefertes stoert nicht
+  if (msg.own || msg.replay) return;      // your own and replayed lines are no bother
   if (!open) { setUnread(unread + 1); pop(msg); }
   play("chat");
 });
@@ -144,7 +144,7 @@ lobby.onMessage((msg) => {
 lobby.onLobby((snap) => {
   const live = snap.mode !== "off";
   $("chat").classList.toggle("hidden", !live);
-  if (!live) {                            // Lobby verlassen: Fenster leeren
+  if (!live) {                            // lobby left: empty the window
     $("chatLog").innerHTML = "";
     dropAll();
     setUnread(0);
@@ -153,15 +153,15 @@ lobby.onLobby((snap) => {
     return;
   }
   head();
-  // Kommen und Gehen nur melden, wenn es wirklich eine Aenderung ist. Der
-  // Server zaehlt offene Stroeme, und ein Strom, dessen Browser weg ist, faellt
-  // erst beim naechsten Schreiben auf - der Zaehler darf also zappeln.
-  if (snap.peers >= 2 && lastPeers < 2) add(note("Dein Mitspieler ist da."));
-  else if (snap.peers < 2 && lastPeers >= 2) add(note("Dein Mitspieler ist weg."));
+  // Only report comings and goings when something really changed. The
+  // server counts open streams, and a stream whose browser is gone is only
+  // noticed on the next write - so the counter may flicker.
+  if (snap.peers >= 2 && lastPeers < 2) add(note("Your opponent is here."));
+  else if (snap.peers < 2 && lastPeers >= 2) add(note("Your opponent has left."));
   lastPeers = snap.peers;
 });
 
-/* ---------- Bedienung ---------- */
+/* ---------- Controls ---------- */
 
 export function initChat() {
   $("chatBubble").onclick = () => setOpen(!open);
@@ -177,8 +177,8 @@ export function initChat() {
     lobby.sendChat(text, playerName(i), i);
   };
 
-  // Escape schliesst nur den Chat, nicht die ganze Seite - und nur, wenn er
-  // offen ist, sonst nimmt er der Fenster-Behandlung in main.js die Taste weg.
+  // Escape only closes the chat, not the whole page - and only when it is
+  // open, otherwise it takes the key away from the window handling in main.js.
   $("chatText").onkeydown = (ev) => {
     if (ev.key === "Escape") { ev.stopPropagation(); setOpen(false); }
   };

@@ -1,7 +1,7 @@
-# Server unter Linux als Dienst betreiben
+# Running the server as a Linux service
 
-`darts-minigames.service` startet `server.py` als systemd-Dienst unter einem eigenen
-Benutzer ohne Rechte, scharf gehaertet (nur lesen, nur einen Port oeffnen).
+`darts-minigames.service` starts `server.py` as a systemd service under its own
+unprivileged user, tightly hardened (read-only, may only open one port).
 
     sudo useradd --system --no-create-home darts-minigames
     sudo mkdir -p /opt/darts-minigames && sudo cp -a . /opt/darts-minigames/
@@ -9,16 +9,16 @@ Benutzer ohne Rechte, scharf gehaertet (nur lesen, nur einen Port oeffnen).
     sudo cp /opt/darts-minigames/deploy/darts-minigames.service /etc/systemd/system/
     sudo systemctl daemon-reload && sudo systemctl enable --now darts-minigames
 
-Danach lauscht der Server auf Port 8080. Davor gehoert ein Reverse-Proxy mit
-TLS (Beispiel fuer nginx in `../docs/ANBINDUNG.md`, Abschnitt „Fuer den Betreiber").
+The server then listens on port 8080. Put a reverse proxy with TLS in front of
+it (nginx example in `../docs/CONNECTING.md`, section "For the operator").
 
-- `TRUSTED_PROXIES` in der Unit: die IP des Proxys. Sonst sieht die
-  Ratenbegrenzung alle Besucher als einen.
-- Die eigene Adresse muss nirgends eingetragen werden: der Server ersetzt die
-  Platzhalter-Adresse `https://darts.example.org` in den Agenten-Downloads
-  beim Ausliefern durch die Adresse, unter der er aufgerufen wird.
+- `TRUSTED_PROXIES` in the unit: the proxy's IP. Otherwise rate limiting
+  sees all visitors as one.
+- Your own address does not need to be entered anywhere: when serving the
+  agent downloads, the server replaces the placeholder address
+  `https://darts.example.org` with the address it is called under.
 
-Das Windows-Paket fuer den Agenten baut `../tools/build-windows-paket.sh
-https://deine-adresse` einmal auf dem Server; es landet in `agent/`.
+Build the Windows package for the agent once on the server with
+`../tools/build-windows-package.sh https://your-address`; it lands in `agent/`.
 
-Mit Docker statt systemd: `docker compose up -d` im Hauptordner (siehe `../compose.yaml`).
+With Docker instead of systemd: `docker compose up -d` in the main folder (see `../compose.yaml`).

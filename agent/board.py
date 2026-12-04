@@ -1,7 +1,7 @@
-"""Minimaler WebSocket-Client (RFC 6455) fuer den Autodarts Board-Manager.
+"""Minimal WebSocket client (RFC 6455) for the Autodarts Board Manager.
 
-Nur Standardbibliothek. Haelt genau eine Verbindung zum Board, parst die
-State-Events und verteilt sie an angemeldete Queues (fuer SSE).
+Standard library only. Holds exactly one connection to the board, parses the
+state events and distributes them to subscribed queues (for SSE).
 """
 import base64
 import json
@@ -45,17 +45,17 @@ class WSClient:
         while b"\r\n\r\n" not in self._buf:
             chunk = self.sock.recv(4096)
             if not chunk:
-                raise WSError("Verbindung beim Handshake beendet")
+                raise WSError("Connection closed during handshake")
             self._buf += chunk
         head, self._buf = self._buf.split(b"\r\n\r\n", 1)
         if b"101" not in head.split(b"\r\n")[0]:
-            raise WSError("Handshake abgelehnt: %s" % head.split(b"\r\n")[0].decode(errors="replace"))
+            raise WSError("Handshake rejected: %s" % head.split(b"\r\n")[0].decode(errors="replace"))
 
     def _read(self, n):
         while len(self._buf) < n:
             chunk = self.sock.recv(65536)
             if not chunk:
-                raise WSError("Verbindung beendet")
+                raise WSError("Connection closed")
             self._buf += chunk
         out, self._buf = self._buf[:n], self._buf[n:]
         return out
@@ -72,7 +72,7 @@ class WSClient:
         self.sock.sendall(head + mask + masked)
 
     def recv_text(self):
-        """Liefert die naechste Textnachricht (Control-Frames werden beantwortet)."""
+        """Returns the next text message (control frames are answered)."""
         frags = []
         frag_op = None
         while True:
@@ -87,7 +87,7 @@ class WSClient:
             if key:
                 data = bytes(b ^ key[i % 4] for i, b in enumerate(data))
             if opcode == 0x8:
-                raise WSError("Board hat die Verbindung geschlossen")
+                raise WSError("Board closed the connection")
             if opcode == 0x9:
                 self._send_frame(0xA, data)
                 continue
@@ -126,7 +126,7 @@ def _fetch_state(host):
 
 
 class BoardLink:
-    """Haelt die Board-Verbindung und verteilt Events an Abonnenten."""
+    """Holds the board connection and distributes events to subscribers."""
 
     def __init__(self):
         self.host = None
@@ -138,7 +138,7 @@ class BoardLink:
         self._ws = None
         self._gen = 0
 
-    # --- Abonnenten -----------------------------------------------------
+    # --- Subscribers ----------------------------------------------------
     def subscribe(self):
         q = queue.Queue(maxsize=100)
         with self._lock:
@@ -163,7 +163,7 @@ class BoardLink:
     def snapshot(self):
         return {"link": self.link, "host": self.host, "message": self.message, "state": self.state}
 
-    # --- Verbindung -----------------------------------------------------
+    # --- Connection -----------------------------------------------------
     def connect(self, host):
         self.disconnect()
         self._gen += 1
@@ -188,7 +188,7 @@ class BoardLink:
                     ws.close()
                     return
                 self.link, self.message = "connected", ""
-                self.state = _fetch_state(host)   # Startzustand, das Board pusht erst beim naechsten Event
+                self.state = _fetch_state(host)   # initial state, the board only pushes on the next event
                 self._publish()
                 while gen == self._gen:
                     msg = ws.recv_text()

@@ -1,17 +1,17 @@
-/* Turmverteidigung – das Bull ist die Burg, jede der 20 Zahlen ein Anmarschweg.
-   Gegner ruecken NICHT in Echtzeit vor, sondern genau dann, wenn ein Pfeil das
-   Brett trifft (jeder gelandete Pfeil = ein Schritt fuer alle) – so bleibt Zeit,
-   das Brett anzuschauen, bevor man wirft. Ein Treffer auf eine Zahl bekaempft
-   den vordersten Gegner dieser Spur: Single = 1 Trefferpunkt, Double = 2,
-   Triple = 3. Bull loest einen Rundumschlag aus. Beide Spieler verteidigen
-   gemeinsam und wechseln sich wie ueblich ab (drei Pfeile, dann Board abraeumen).
+/* Tower Defence – the Bull is the castle, each of the 20 numbers a path of attack.
+   Enemies do NOT advance in real time but exactly when a dart hits the board
+   (every dart that lands = one step for all of them) – so there is time to
+   look at the board before throwing. A hit on a number fights the front enemy
+   in that lane: Single = 1 hit point, Double = 2, Triple = 3. Bull triggers a
+   sweep. Both players defend together and take turns as usual (three darts,
+   then clear the board).
 
-   Wichtig: die Wellen-Simulation laeuft NICHT einzeln je erkanntem Pfeil in den
-   Spielstand (g), sondern wird bei jeder Anzeige aus g + der aktuellen pending-
-   Liste frisch berechnet (simulate()) und erst am Ende der Aufnahme in g
-   uebernommen (onTurnEnd). Nur so wirken sich manuell gesetzte oder per Ziehen
-   korrigierte Pfeile ueberhaupt aus – die Basis (core/game.js) laesst Korrekturen
-   nur ueber die pending-Liste zu, nie ueber einen Pfeil-fuer-Pfeil-Hook. */
+   Important: the wave simulation does NOT write into the game state (g) dart by
+   dart; it is recalculated on every render from g + the current pending list
+   (simulate()) and only committed to g at the end of the visit (onTurnEnd).
+   That is the only way manually placed or drag-corrected darts take effect at
+   all – the base (core/game.js) only allows corrections via the pending list,
+   never via a per-dart hook. */
 import { defineGame, OTHER } from "../core/game.js";
 import { ORDER, R, nameOf, pt, segOf } from "../core/board.js";
 import { esc, svg } from "../core/dom.js";
@@ -19,12 +19,12 @@ import { play } from "../core/sound.js";
 import { GAME, UI } from "../config.js";
 
 const LANES = Array.from({ length: 20 }, (_, i) => i + 1);
-/* Schwierigkeit = Weglaenge in Schritten (gelandete Pfeile) bis zur Burg. */
+/* Difficulty = path length in steps (landed darts) to the castle. */
 const DIFFICULTY = { easy: 6, medium: 5, hard: 4, hell: 3 };
 
-/* Gegnerarten: hp(welle) = noetige Trefferpunkte, dmg = Burgschaden bei Durchbruch.
-   Farben bewusst weit weg von den Scheibenfarben (rot/gruen/creme/schwarz) und
-   von den Spielerfarben – dazu Kreis mit weissem Rand + Halo in paint(). */
+/* Enemy types: hp(wave) = hit points needed, dmg = castle damage on a breakthrough.
+   Colours deliberately far from the board colours (red/green/cream/black) and
+   from the player colours – plus a circle with a white rim + halo in paint(). */
 const KIND = {
   grunt: { hp: (n) => 1 + Math.floor(n / 5), dmg: 1, gold: 2, col: "#9b8cff", label: "G" },
   brute: { hp: (n) => 2 + Math.floor(n / 4), dmg: 1, gold: 4, col: "#ff8a3d", label: "B" },
@@ -32,8 +32,8 @@ const KIND = {
   boss:  { hp: (n) => 7 + Math.floor(n / 2), dmg: 5, gold: 25, col: "#00e5ff", label: "!" },
 };
 
-/* Eine Welle als Liste von Gegnerarten, die nach und nach einlaufen.
-   Die Chance auf staerkere Gegner steigt mit der Wellenzahl. */
+/* A wave as a list of enemy types that arrive one after another.
+   The chance of stronger enemies rises with the wave number. */
 function buildWave(n) {
   const list = [];
   const count = Math.min(5 + n, 22);
@@ -50,32 +50,32 @@ const clone = (o) => (typeof structuredClone === "function" ? structuredClone(o)
 
 export default defineGame({
   id: "tower",
-  title: "Turmverteidigung",
+  title: "Tower Defence",
   icon: "castle",
   group: "mini",
-  blurb: "Das Bull ist eure Burg: Gegner marschieren über die Zahlen heran – jeder Wurf lässt sie einen Schritt näher rücken.",
+  blurb: "The Bull is your castle: enemies march in along the numbers – every dart moves them one step closer.",
   rules: [
-    "Das Bull ist eure gemeinsame Burg. Gegner erscheinen zufällig auf einer Zahl und marschieren auf das Bull zu.",
-    "Jeder Pfeil, der das Brett trifft, lässt ALLE Gegner einen Schritt näher rücken – auch wenn man daneben in ein leeres Feld trifft.",
-    "Ein Treffer auf eine Zahl bekämpft den vordersten Gegner dieser Spur: Single = 1 Trefferpunkt, Double = 2, Triple = 3.",
-    "Bull löst einen Rundumschlag aus: 1 Trefferpunkt auf jeder Spur gleichzeitig, Bullseye sogar 2.",
-    "Erreicht ein Gegner die Burg, kostet das Leben – wie viele, hängt von der Gegnerart ab.",
-    "Überlegt taktisch: ein Triple tötet mehr auf einen Schlag, aber jeder Wurf lässt auch die anderen Spuren näher rücken.",
-    "Beide Spieler verteidigen dieselbe Burg und wechseln sich wie gewohnt ab: drei Pfeile, dann Board abräumen.",
+    "The Bull is your shared castle. Enemies appear on a random number and march towards the Bull.",
+    "Every dart that hits the board moves ALL enemies one step closer – even if it lands in an empty bed.",
+    "A hit on a number fights the front enemy in that lane: Single = 1 hit point, Double = 2, Triple = 3.",
+    "Bull triggers a sweep: 1 hit point on every lane at once, Bullseye even 2.",
+    "An enemy reaching the castle costs lives – how many depends on the enemy type.",
+    "Think tactically: a Triple kills more in one go, but every dart also moves the other lanes closer.",
+    "Both players defend the same castle and take turns as usual: three darts, then clear the board.",
   ],
   setup: [
-    { key: "lives", type: "select", label: "Burgleben", options: [10, 15, 20, 30], def: GAME.tower.lives },
-    { key: "winWave", type: "select", label: "Wellen bis zum Sieg", options: [10, 15, 20], def: GAME.tower.winWave },
-    { key: "difficulty", type: "select", label: "Schwierigkeit",
-      options: [["easy", "Leicht – 6 Schritte"], ["medium", "Mittel – 5 Schritte"],
-        ["hard", "Schwer – 4 Schritte"], ["hell", "Hölle – 3 Schritte"]],
+    { key: "lives", type: "select", label: "Castle lives", options: [10, 15, 20, 30], def: GAME.tower.lives },
+    { key: "winWave", type: "select", label: "Waves to win", options: [10, 15, 20], def: GAME.tower.winWave },
+    { key: "difficulty", type: "select", label: "Difficulty",
+      options: [["easy", "Easy – 6 steps"], ["medium", "Medium – 5 steps"],
+        ["hard", "Hard – 4 steps"], ["hell", "Hell – 3 steps"]],
       def: GAME.tower.difficulty },
   ],
   stats: [
     { key: "kills", kind: "big", init: 0 },
-    { key: "dmg", kind: "small", init: "0 Trefferpunkte" },
+    { key: "dmg", kind: "small", init: "0 hit points" },
   ],
-  side: { title: "Ereignisse", kind: "list" },
+  side: { title: "Events", kind: "list" },
 
   newState(cfg) {
     return {
@@ -89,16 +89,16 @@ export default defineGame({
     this.g.maxDist = DIFFICULTY[this.g.difficulty] || DIFFICULTY.medium;
     this.nextWave(this.g, 1);
   },
-  startNote() { return `Burg: ${this.g.lives} ❤ · Welle 1 von ${this.g.winWave}`; },
+  startNote() { return `Castle: ${this.g.lives} ❤ · wave 1 of ${this.g.winWave}`; },
 
-  /* ---------- Wellen-/Spawn-Hilfen: arbeiten auf einem uebergebenen Zustand (st),
-     damit dieselbe Logik sowohl fuer die Live-Vorschau (simulate) als auch fuer
-     die endgueltige Uebernahme in g (onTurnEnd, onStart) gilt. ---------- */
+  /* ---------- Wave/spawn helpers: they work on a state passed in (st), so the
+     same logic serves both the live preview (simulate) and the final commit
+     to g (onTurnEnd, onStart). ---------- */
   nextWave(st, n) {
     st.wave = n;
     st.queue = buildWave(n);
     st.spawnGap = Math.max(1, 3 - Math.floor(n / 4));
-    this.spawnOne(st);      // eine Welle beginnt nie leer – der erste Gegner steht sofort da
+    this.spawnOne(st);      // a wave never starts empty – the first enemy is there straight away
   },
 
   spawnOne(st) {
@@ -108,8 +108,8 @@ export default defineGame({
     st.enemies.push({ kind, lane: LANES[Math.floor(Math.random() * LANES.length)], dist: this.g.maxDist, hp: k.hp(st.wave), gold: k.gold });
   },
 
-  /* Ausser der Reihe sofort nachlegen, wenn das Feld leergeraeumt wurde, solange
-     die Welle noch nicht durch ist – es soll nie ohne Ziel dastehen. */
+  /* Spawn early, out of turn, when the field has been cleared while the wave is
+     not through yet – there should never be nothing to aim at. */
   spawnCheck(st) {
     st.spawnGap--;
     const urgent = st.enemies.length === 0 && st.queue.length > 0;
@@ -119,29 +119,29 @@ export default defineGame({
     st.spawnGap = Math.max(1, 3 - Math.floor(st.wave / 4));
   },
 
-  /* Vordersten (am naechsten an der Burg) lebenden Gegner einer Spur finden. */
+  /* Find the front (closest to the castle) living enemy in a lane. */
   frontIn(enemies, lane) {
     return enemies.filter((e) => e.lane === lane).sort((a, b) => a.dist - b.dist)[0] || null;
   },
 
-  /* Jeder gelandete Pfeil laesst alle Gegner einen Schritt naeher ruecken. */
+  /* Every dart that lands moves all enemies one step closer. */
   advanceAll(st) {
     st.enemies = st.enemies.filter((e) => {
       e.dist -= 1;
       if (e.dist > 0) return true;
       st.lives = Math.max(0, st.lives - KIND[e.kind].dmg);
-      st.log.unshift({ text: `${KIND[e.kind].label}-Gegner erreicht die Burg (−${KIND[e.kind].dmg} ❤)` });
+      st.log.unshift({ text: `${KIND[e.kind].label} enemy reaches the castle (−${KIND[e.kind].dmg} ❤)` });
       return false;
     });
   },
 
-  /* Wirkung eines einzelnen Pfeils auf den Zustand st (mutiert st, setzt t._fx
-     fuer die Anzeige unter dem Board). st.done wird gesetzt, wenn die Burg in
-     dieser Simulation faellt oder gerettet ist – weitere Pfeile bleiben dann wirkungslos. */
+  /* Effect of a single dart on state st (mutates st, sets t._fx for the display
+     below the board). st.done is set when the castle falls or is saved in this
+     simulation – any further darts then have no effect. */
   applyOne(st, t, thrower) {
     if (st.done) { t._fx = undefined; return; }
     const seg = segOf(t), n = seg.number || 0, m = seg.multiplier || 0;
-    if (!n) { t._fx = undefined; return; }             // komplett daneben: kein Fortschritt
+    if (!n) { t._fx = undefined; return; }             // complete miss: no progress
 
     if (n === 25) {
       let kills = 0, goldGain = 0;
@@ -159,12 +159,12 @@ export default defineGame({
         }
       });
       t._fx = { kind: "volley", amount: m, kills };
-      st.log.unshift({ p: thrower, text: `${nameOf(t)} – Rundumschlag auf allen Spuren` + (kills ? ` (${kills} besiegt, +${goldGain} Gold)` : "") });
+      st.log.unshift({ p: thrower, text: `${nameOf(t)} – sweep on all lanes` + (kills ? ` (${kills} defeated, +${goldGain} gold)` : "") });
     } else {
       const e = this.frontIn(st.enemies, n);
       if (!e) {
         t._fx = { kind: "empty" };
-        st.log.unshift({ p: thrower, text: `${nameOf(t)} – Spur ${n} ist frei` });
+        st.log.unshift({ p: thrower, text: `${nameOf(t)} – lane ${n} is clear` });
       } else {
         e.hp -= m;
         st.dmg[thrower] += m;
@@ -174,10 +174,10 @@ export default defineGame({
           st.kills[thrower]++;
           st.deaths.push({ lane: e.lane, dist: e.dist, kind: e.kind });
           t._fx = { kind: "kill", amount: m };
-          st.log.unshift({ p: thrower, text: `${KIND[e.kind].label}-Gegner in Spur ${n} besiegt (+${e.gold} Gold)` });
+          st.log.unshift({ p: thrower, text: `${KIND[e.kind].label} enemy in lane ${n} defeated (+${e.gold} gold)` });
         } else {
           t._fx = { kind: "hit", amount: m };
-          st.log.unshift({ p: thrower, text: `${nameOf(t)} trifft Spur ${n} (${e.hp} Trefferpunkte übrig)` });
+          st.log.unshift({ p: thrower, text: `${nameOf(t)} hits lane ${n} (${e.hp} hit points left)` });
         }
       }
     }
@@ -185,34 +185,34 @@ export default defineGame({
     this.advanceAll(st);
     this.spawnCheck(st);
 
-    if (st.lives <= 0) { st.done = { title: "Burg gefallen", sub: `Welle ${st.wave} · ${st.gold} Gold gesammelt.` }; return; }
+    if (st.lives <= 0) { st.done = { title: "Castle fallen", sub: `Wave ${st.wave} · ${st.gold} gold collected.` }; return; }
     if (st.queue.length === 0 && st.enemies.length === 0) {
-      if (st.wave >= st.winWave) { st.done = { title: "Burg gerettet!", sub: `Alle ${st.winWave} Wellen überstanden · ${st.gold} Gold gesammelt.` }; return; }
+      if (st.wave >= st.winWave) { st.done = { title: "Castle saved!", sub: `All ${st.winWave} waves survived · ${st.gold} gold collected.` }; return; }
       this.nextWave(st, st.wave + 1);
-      st.log.unshift({ text: `Welle ${st.wave} beginnt` });
+      st.log.unshift({ text: `Wave ${st.wave} begins` });
     }
   },
 
-  /* Alle Pfeile der laufenden Aufnahme (in Wurf-Reihenfolge) auf eine Kopie des
-     zuletzt festgeschriebenen Zustands anwenden – ohne g selbst zu veraendern.
-     Wird bei jeder Anzeige neu aufgerufen, damit eine Korrektur (Ziehen/erneut
-     setzen) sofort ein anderes Ergebnis zeigt. */
+  /* Apply all darts of the current visit (in throwing order) to a copy of the
+     last committed state – without changing g itself. Called again on every
+     render so that a correction (dragging/placing again) shows a different
+     result straight away. */
   simulate(darts) {
     const g = this.g;
     const st = clone({ lives: g.lives, wave: g.wave, winWave: g.winWave, gold: g.gold,
       enemies: g.enemies, queue: g.queue, spawnGap: g.spawnGap, kills: g.kills, dmg: g.dmg });
     st.log = [];
     st.done = null;
-    st.deaths = [];             // besiegte Gegner dieser Simulation, fuer den Sterbe-Effekt in paint()
+    st.deaths = [];             // enemies defeated in this simulation, for the death effect in paint()
     darts.forEach((t) => this.applyOne(st, t, g.thrower));
     return st;
   },
 
-  /* Live-Vorschau fuer die Anzeige waehrend einer laufenden Aufnahme; ausserhalb
-     einer Aufnahme (noch kein Pfeil gesetzt) ist das einfach der echte Stand g.
-     Ueber einen Schluessel je Aufnahme gecacht, sonst wuerden mehrere Lesezugriffe
-     pro Anzeige (paint/stat/turnText) die zufaellige Spur eines Nachschub-Gegners
-     jedes Mal neu auswuerfeln und sich gegenseitig widersprechen. */
+  /* Live preview for the display during a visit; outside a visit (no dart
+     placed yet) this is simply the real state g. Cached by a key per visit,
+     otherwise the several reads per render (paint/stat/turnText) would roll
+     the random lane of a newly spawned enemy again each time and contradict
+     each other. */
   live() {
     if (this.g.phase !== "play" || !this.pending.length) return this.g;
     const key = (this._turnSeq || 0) + ":" + this.pending.map((t) => segOf(t).name).join(",");
@@ -220,9 +220,9 @@ export default defineGame({
     return this._live;
   },
 
-  /* Am Ende der Aufnahme wird die Simulation endgueltig in g uebernommen – das
-     gilt gleichermassen fuer vom Board erkannte wie fuer manuell gesetzte oder
-     nachtraeglich korrigierte Pfeile, denn beide stecken zu diesem Zeitpunkt in darts. */
+  /* At the end of the visit the simulation is committed to g for good – this
+     applies equally to darts detected by the board and to darts placed manually
+     or corrected afterwards, because at this point all of them are in darts. */
   onTurnEnd(darts) {
     const g = this.g;
     if (g.phase === "done") return;
@@ -236,21 +236,21 @@ export default defineGame({
     if (g.lives < before) play("hurt");
     if (st.done) return this.finish(st.done.title, st.done.sub);
     g.thrower = OTHER(g.thrower);
-    this.next(this.name(g.thrower) + " ist dran", `Welle ${g.wave} · Burg ${g.lives} ❤ · Gold ${g.gold}`);
+    this.next(this.name(g.thrower) + " to throw", `Wave ${g.wave} · castle ${g.lives} ❤ · gold ${g.gold}`);
   },
 
-  /* ---------- Anzeige ---------- */
-  phaseText() { const st = this.live(); return `Welle ${st.wave} / ${st.winWave}`; },
+  /* ---------- Display ---------- */
+  phaseText() { const st = this.live(); return `Wave ${st.wave} / ${st.winWave}`; },
   turnText() {
     const g = this.g;
-    if (g.phase === "done") return `${g.lives <= 0 ? "Burg gefallen" : "Burg gerettet"} · ${g.gold} Gold`;
+    if (g.phase === "done") return `${g.lives <= 0 ? "Castle fallen" : "Castle saved"} · ${g.gold} gold`;
     const st = this.live();
-    return `${this.name(g.thrower)} ist dran (${this.pending.length} / ${UI.dartsPerTurn} Pfeile) · Burg ${st.lives} ❤ · Gold ${st.gold}`;
+    return `${this.name(g.thrower)} to throw (${this.pending.length} / ${UI.dartsPerTurn} darts) · castle ${st.lives} ❤ · gold ${st.gold}`;
   },
 
   stat(p) {
     const st = this.live();
-    return { kills: st.kills[p], dmg: st.dmg[p] + " Trefferpunkte" };
+    return { kills: st.kills[p], dmg: st.dmg[p] + " hit points" };
   },
 
   sideHtml() {
@@ -261,18 +261,18 @@ export default defineGame({
 
   box(t) {
     const seg = segOf(t), n = seg.number || 0;
-    if (!n) return { main: 0, sub: "daneben", cls: "dead" };
+    if (!n) return { main: 0, sub: "miss", cls: "dead" };
     const fx = t._fx || {};
     if (n === 25) {
       return { main: `<span style="color:${UI.bad}">−${fx.amount ?? 0}</span>`,
-        sub: nameOf(t) + ` · Rundumschlag${fx.kills ? ` (${fx.kills}×)` : ""}` };
+        sub: nameOf(t) + ` · sweep${fx.kills ? ` (${fx.kills}×)` : ""}` };
     }
-    if (fx.kind === "empty") return { main: 0, sub: nameOf(t) + " · Spur " + n + " frei", cls: "dead" };
-    const label = fx.kind === "kill" ? " · besiegt" : " · Spur " + n;
+    if (fx.kind === "empty") return { main: 0, sub: nameOf(t) + " · lane " + n + " clear", cls: "dead" };
+    const label = fx.kind === "kill" ? " · defeated" : " · lane " + n;
     return { main: `<span style="color:${UI.bad}">−${fx.amount ?? 0}</span>`, sub: nameOf(t) + label };
   },
 
-  /* Ring je Schritt, damit man sieht, wie weit ein Treffer alle vorruecken laesst. */
+  /* One ring per step, so you can see how far a hit moves everyone forward. */
   drawRings(layer) {
     const max = this.g.maxDist;
     for (let i = 1; i < max; i++) {
@@ -283,10 +283,10 @@ export default defineGame({
     }
   },
 
-  /* Gegner auf dem echten Brett zeichnen: Radius = Abstand zur Burg (Bull).
-     Halo + weisser Rand, damit die Marker auch am Rand (helle Felder,
-     Doppel-/Triple-Ring) gut zu erkennen bleiben. Zeigt die Live-Vorschau,
-     damit man waehrend der eigenen Aufnahme sofort sieht, was ein Pfeil bewirkt. */
+  /* Draw the enemies on the real board: radius = distance to the castle (Bull).
+     Halo + white rim so the markers stay easy to see at the edge too (light
+     beds, double/triple ring). Shows the live preview so you see straight away
+     during your own visit what a dart does. */
   paint(layer) {
     this.drawRings(layer);
     const st = this.live();
@@ -310,10 +310,10 @@ export default defineGame({
     });
   },
 
-  /* Kurzer, sich ausdehnender und verblassender Ring an der Stelle, an der ein
-     Gegner besiegt wurde – auch wenn das (z. B. durch einen Bull-Rundumschlag)
-     in einer ganz anderen Spur passiert ist, als man selbst gezielt hat.
-     Laeuft per SMIL-Animation von selbst aus, braucht keinen JS-Timer. */
+  /* Short ring that expands and fades where an enemy was defeated – even if
+     that happened (e.g. through a Bull sweep) in a completely different lane
+     from the one you aimed at. Runs out on its own as a SMIL animation, no JS
+     timer needed. */
   drawDeath(layer, d) {
     const i = ORDER.indexOf(d.lane);
     if (i < 0) return;

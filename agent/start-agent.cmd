@@ -1,31 +1,30 @@
 @echo off
-rem  Darts-Minigames-Agent starten - zum Doppelklicken unter Windows.
+rem  Start the Darts Minigames agent - double-click it on Windows.
 rem
-rem  Warum es diese Datei gibt: Windows fuehrt .ps1-Dateien beim Doppelklick
-rem  nicht aus, sondern oeffnet sie im Editor. Die Ausfuehrungsrichtlinie steht
-rem  ab Werk auf "Restricted". Dieser Starter umgeht das nur fuer diesen einen
-rem  Lauf (-ExecutionPolicy Bypass) - an den Einstellungen des Rechners aendert
-rem  sich nichts.
+rem  Why this file exists: Windows does not run .ps1 files on double-click, it
+rem  opens them in the editor. The execution policy is "Restricted" out of the
+rem  box. This starter bypasses that for this one run only
+rem  (-ExecutionPolicy Bypass) - the computer's settings are not changed.
 rem
-rem  Diese Datei muss neben agent.ps1 liegen.
+rem  This file must sit next to agent.ps1.
 
 setlocal
 cd /d "%~dp0"
 
 if not exist "agent.ps1" (
     echo.
-    echo   agent.ps1 fehlt - sie muss neben dieser Datei liegen.
-    echo   Herunterladen: https://darts.example.org/download/agent.ps1
+    echo   agent.ps1 is missing - it must sit next to this file.
+    echo   Download: https://darts.example.org/download/agent.ps1
     echo.
     pause
     exit /b 1
 )
 
-rem  Die Adresse der Webseite steht schon in agent.ps1 - sie wird beim
-rem  Herunterladen dort eingetragen. Fehlt hier nur noch das Board.
+rem  The website's address is already in agent.ps1 - it is filled in there on
+rem  download. All that is missing here is the board.
 rem
-rem  Wer nicht bei jedem Start antworten will, traegt seine Board-Adresse
-rem  zwischen die Anfuehrungszeichen ein, z. B.:  set "BOARD=192.168.0.10"
+rem  If you don't want to answer on every start, put your board address
+rem  between the quotes, e.g.:  set "BOARD=192.168.0.10"
 set "BOARD="
 
 set "ARGS="
@@ -34,5 +33,5 @@ if not "%BOARD%"=="" set "ARGS= -Board %BOARD%"
 powershell -NoProfile -ExecutionPolicy Bypass -File "agent.ps1"%ARGS%
 
 echo.
-echo   Der Agent wurde beendet.
+echo   The agent has stopped.
 pause

@@ -1,5 +1,5 @@
-/* Boccia – pro Runde zaehlt jede eigene Kugel, die naeher am Pallino liegt
-   als die beste gegnerische Kugel. */
+/* Boccia – each round, every one of your balls closer to the jack than the
+   opponent's best ball scores. */
 import { defineGame } from "../core/game.js";
 import { coordsOf, distTo, hitMarker, link, mm, nameOf } from "../core/board.js";
 import { svg } from "../core/dom.js";
@@ -10,27 +10,27 @@ export default defineGame({
   title: "Boccia",
   icon: "balls",
   group: "mini",
-  blurb: "Zwei Spieler, 10 Runden: jede Kugel näher am Pallino als die beste gegnerische zählt einen Punkt.",
+  blurb: "Two players, 10 rounds: every ball closer to the jack than the opponent's best scores a point.",
   rules: [
-    "Ausbullen entscheidet, wer Runde 1 beginnt.",
-    "10 Runden. Pro Runde wird ein zufälliger Zielpunkt (Pallino) auf der Scheibe ausgelost.",
-    "Beide werfen drei Pfeile (Kugeln) auf das Ziel.",
-    "Nach allen Würfen zählt nur die Seite, deren beste Kugel näher am Pallino liegt als die beste gegnerische.",
-    "Es gibt 1 Punkt für jede eigene Kugel, die näher am Pallino liegt als die nächstgelegene gegnerische Kugel.",
-    "Der Punktgewinner beginnt die nächste Runde. Bei gleichem Abstand der besten Kugeln gibt es keinen Punkt.",
-    "Wer nach 10 Runden mehr Punkte hat, gewinnt.",
+    "A bull-off decides who throws first in round 1.",
+    "10 rounds. Each round a random target point (the jack) is placed on the board.",
+    "Both throw three darts (balls) at the target.",
+    "After all darts, only the side whose best ball is closer to the jack than the opponent's best scores.",
+    "You get 1 point for each of your balls that is closer to the jack than the opponent's nearest ball.",
+    "Whoever scores throws first in the next round. If the best balls are the same distance away, nobody scores.",
+    "Most points after 10 rounds wins.",
   ],
   stats: [{ key: "score", kind: "big" }, { key: "dist", kind: "small" }],
-  side: { title: "Runden", kind: "list" },
+  side: { title: "Rounds", kind: "list" },
 
   newState() { return { round: 1, scores: [0, 0], target: null, log: [] }; },
 
   onStart() { this.newRound(); },
-  startNote() { return "Runde 1"; },
+  startNote() { return "Round 1"; },
 
   newRound() {
     const g = this.g;
-    // gleichverteilter Zufallspunkt (bis targetMax, damit das Ziel spielbar bleibt)
+    // uniformly distributed random point (up to targetMax so the target stays playable)
     const r = Math.sqrt(Math.random()) * g.targetMax, a = Math.random() * 2 * Math.PI;
     g.target = { x: r * Math.cos(a), y: r * Math.sin(a) };
     g.turns = [[], []];
@@ -39,7 +39,7 @@ export default defineGame({
     this.clearTurn();
   },
 
-  /* ---------- Auswertung ---------- */
+  /* ---------- Scoring ---------- */
   onRound(turns) {
     const g = this.g;
     const ds = [this.dists(turns[0]), this.dists(turns[1])];
@@ -52,26 +52,26 @@ export default defineGame({
 
     if (g.round >= g.rounds) {
       const w = this.leader(g.scores);
-      return this.finish(w === null ? "Unentschieden" : this.name(w) + " gewinnt das Spiel",
+      return this.finish(w === null ? "Draw" : this.name(w) + " wins the game",
         `${g.scores[0]} : ${g.scores[1]}`);
     }
     const done = g.round++;
     this.newRound();
-    this.next(winner === null ? `Runde ${done}: kein Punkt`
-      : `${this.name(winner)} holt ${points} ${points === 1 ? "Punkt" : "Punkte"} in Runde ${done}`,
-      `${this.versus(best, mm)} · ${this.name(g.starter)} beginnt Runde ${g.round}`, "win");
+    this.next(winner === null ? `Round ${done}: no point`
+      : `${this.name(winner)} takes ${points} ${points === 1 ? "point" : "points"} in round ${done}`,
+      `${this.versus(best, mm)} · ${this.name(g.starter)} throws first in round ${g.round}`, "win");
   },
 
   dist(t) { return distTo(coordsOf(t), this.g.target); },
   dists(darts) { return (darts || []).map((t) => this.dist(t)); },
 
-  /* ---------- Anzeige ---------- */
+  /* ---------- Display ---------- */
   markerFill() { return this.col(this.g.thrower); },
 
   paint(layer) {
     const g = this.g, t = g.target;
     if (!t) return;
-    // Zielpunkt: kleiner Punkt mit Druckwellen
+    // Target point: small dot with ripples
     const wave = (delay) =>
       `<circle r="0.02" fill="none" stroke="${UI.accent}" stroke-width="0.012">` +
       ["r:0.02;0.13", "opacity:0.9;0", "stroke-width:0.014;0.004"].map((a) => {
@@ -85,7 +85,7 @@ export default defineGame({
     mark.dataset.target = "1";
     layer.appendChild(mark);
 
-    // Pfeile beider Spieler mit Linie zum Ziel
+    // Both players' darts with a line to the target
     [0, 1].forEach((p) => {
       const live = p === g.thrower && this.pending.length;
       (live ? this.pending : g.turns[p]).forEach((th, i) => {
@@ -97,26 +97,26 @@ export default defineGame({
 
   phaseText() {
     const g = this.g;
-    return g.phase === "done" ? "Spiel beendet" : `Runde ${g.round} / ${g.rounds}`;
+    return g.phase === "done" ? "Game over" : `Round ${g.round} / ${g.rounds}`;
   },
 
   turnText() {
     const g = this.g;
     if (g.phase === "done") return this.winnerText(g.scores);
-    return `${this.name(g.thrower)} ist dran (${this.pending.length} / ${UI.dartsPerTurn} Pfeile)`;
+    return `${this.name(g.thrower)} to throw (${this.pending.length} / ${UI.dartsPerTurn} darts)`;
   },
 
   stat(p) {
     const g = this.g, bull = this.isBull();
     const live = (!bull && p === g.thrower && this.pending.length) ? this.pending : g.turns[p];
     const ds = bull ? [] : this.dists(live);
-    return { score: g.scores[p], dist: ds.length ? "bester Pfeil: " + mm(Math.min(...ds)) : "–" };
+    return { score: g.scores[p], dist: ds.length ? "best dart: " + mm(Math.min(...ds)) : "–" };
   },
 
   sideHtml() {
     return this.g.log.map((e) =>
-      `<li>Runde ${e.round}: ${mm(e.d[0])} · ${mm(e.d[1])} → ` +
-      (e.winner === null ? "kein Punkt"
+      `<li>Round ${e.round}: ${mm(e.d[0])} · ${mm(e.d[1])} → ` +
+      (e.winner === null ? "no point"
         : `<b style="color:${this.col(e.winner)}">${this.name(e.winner)} +${e.points}</b>`) + `</li>`).join("");
   },
 

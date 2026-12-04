@@ -1,15 +1,15 @@
-/* Einstellungsfenster – ein Ort fuer alle Schrauben aus config.js.
+/* Settings window – one place for every knob in config.js.
 
-   Jeder Eintrag nennt nur den Pfad in der Konfiguration ("UI.flashMs"), die Art
-   des Feldes und wann die Aenderung wirkt. Wer eine neue Stellschraube braucht,
-   traegt sie in GROUPS ein – Formular, Speichern und Zuruecksetzen kommen von hier.
+   Each entry only names the path in the configuration ("UI.flashMs"), the kind
+   of field and when the change takes effect. Need a new knob? Add it to
+   GROUPS – the form, saving and resetting all come from here.
 
    effect:
-     (leer)   gilt sofort, die Anzeige wird neu gezeichnet
-     "board"  die Scheibe wird neu gezeichnet (Farben stecken im gezeichneten SVG)
-     "game"   gilt ab dem naechsten Spiel (der laufende Stand bleibt, wie er ist)
+     (empty)  applies at once, the display is redrawn
+     "board"  the board is redrawn (the colours live in the drawn SVG)
+     "game"   applies from the next game on (the running game stays as it is)
 
-   Gespeichert wird nur, was vom Standard abweicht – siehe config.js unten. */
+   Only what differs from the default is saved – see the bottom of config.js. */
 import {
   PLAYERS, defaultSetting, getSetting, resetSettings,
   savedSettings, saveSettings, setSetting,
@@ -18,26 +18,26 @@ import { $, esc } from "./dom.js";
 import { play } from "./sound.js";
 import { THEMES, applyAnim, applyTheme, themeOptions } from "./theme.js";
 
-/* Feld-Kurzschreibweisen. */
+/* Field shorthands. */
 const num = (path, label, min, max, step, unit, effect) =>
   ({ path, label, type: "num", min, max, step, unit, effect });
 const col = (path, label, effect) => ({ path, label, type: "color", effect });
 const chk = (path, label, effect) => ({ path, label, type: "check", effect });
 const sel = (path, label, options, effect) => ({ path, label, type: "select", options, effect });
 const cue = (key, label) => ({ path: "SOUND.cues." + key, label, type: "cue", key });
-/* Eine Zeile, die nichts speichert, sondern etwas ausloest – der Aufrufer
-   bekommt den Klick ueber hooks.onAction(key, knopf). */
+/* A row that saves nothing but triggers something – the caller
+   gets the click via hooks.onAction(key, button). */
 const act = (key, label, button) => ({ key, label, button, type: "action" });
 
-/* Eine Note ist [Hz, ab s, Dauer s, Wellenform, Lautstaerke, Glide-Hz, Vibrato].
-   Gespeichert wird immer die volle Form; play() behandelt 0 und false wie "nicht da". */
+/* A note is [Hz, start s, duration s, waveform, volume, glide Hz, vibrato].
+   The full form is always saved; play() treats 0 and false as "not there". */
 const WAVES = ["sine", "triangle", "square", "sawtooth"];
 const COLS = [
   { i: 0, head: "Hz", min: 20, max: 4000, step: 1 },
-  { i: 1, head: "ab s", min: 0, max: 5, step: 0.01 },
-  { i: 2, head: "Dauer s", min: 0.02, max: 5, step: 0.01 },
-  { i: 3, head: "Form", wave: true },
-  { i: 4, head: "laut", min: 0, max: 1, step: 0.01 },
+  { i: 1, head: "at s", min: 0, max: 5, step: 0.01 },
+  { i: 2, head: "length s", min: 0.02, max: 5, step: 0.01 },
+  { i: 3, head: "Wave", wave: true },
+  { i: 4, head: "vol", min: 0, max: 1, step: 0.01 },
   { i: 5, head: "Glide", min: 0, max: 4000, step: 1 },
   { i: 6, head: "Vib", flag: true },
 ];
@@ -50,116 +50,116 @@ const sameCue = (a, b) => JSON.stringify(normCue(a)) === JSON.stringify(normCue(
 
 export const GROUPS = [
   {
-    title: "Design",
-    hint: "Ein Design färbt auch die Scheibe und die beiden Spielerfarben – eigene "
-      + "Farben weiter unten werden dabei überschrieben.",
+    title: "Theme",
+    hint: "A theme also colours the board and both player colours – your own "
+      + "colours further down are overwritten.",
     fields: [
-      sel("UI.theme", "Design", themeOptions(), "board"),
-      chk("UI.animations", "Bewegung und Animationen"),
+      sel("UI.theme", "Theme", themeOptions(), "board"),
+      chk("UI.animations", "Motion and animations"),
     ],
   },
   {
-    title: "Einblendungen",
-    hint: "Wie lange die großen Meldungen über der Scheibe stehen bleiben.",
+    title: "Overlays",
+    hint: "How long the large messages stay above the board.",
     fields: [
-      num("UI.flashMs", "Spielerwechsel und Zwischenmeldungen", 500, 20000, 100, "ms"),
-      num("UI.resultMs", "Schlussmeldung am Spielende", 500, 40000, 500, "ms"),
-      num("UI.chatPopMs", "Eingehende Chatnachricht am Rand", 0, 60000, 500, "ms"),
+      num("UI.flashMs", "Player change and interim messages", 500, 20000, 100, "ms"),
+      num("UI.resultMs", "Final message at the end of a game", 500, 40000, 500, "ms"),
+      num("UI.chatPopMs", "Incoming chat message at the edge", 0, 60000, 500, "ms"),
     ],
   },
   {
-    title: "Zoom auf den Treffer",
-    hint: "Nach jedem erkannten Pfeil fährt die Scheibe kurz heran.",
+    title: "Zoom on the hit",
+    hint: "After every detected dart the board briefly zooms in.",
     fields: [
-      num("BOARD.zoom.hold", "Standzeit im Zoom", 0, 5000, 50, "ms"),
-      num("BOARD.zoom.half", "Ausschnitt – kleiner heißt näher", 0.05, 1, 0.05, ""),
-      num("BOARD.zoom.inMs", "Hineinfahren", 0, 2000, 20, "ms"),
-      num("BOARD.zoom.outMs", "Herausfahren", 0, 2000, 20, "ms"),
+      num("BOARD.zoom.hold", "Hold time while zoomed", 0, 5000, 50, "ms"),
+      num("BOARD.zoom.half", "Crop – smaller means closer", 0.05, 1, 0.05, ""),
+      num("BOARD.zoom.inMs", "Zooming in", 0, 2000, 20, "ms"),
+      num("BOARD.zoom.outMs", "Zooming out", 0, 2000, 20, "ms"),
     ],
   },
   {
-    title: "Spielablauf",
+    title: "Gameplay",
     fields: [
-      num("UI.dartsPerTurn", "Pfeile je Aufnahme", 1, 6, 1, "", "game"),
-      num("UI.undoSteps", "Wie weit \"zurück\" reicht", 1, 200, 1, ""),
-      num("UI.grabRadius", "Fangradius beim Verschieben eines Pfeils", 0.01, 0.25, 0.01, ""),
-      num("UI.logLines", "Zeilen im Verlauf neben der Scheibe", 3, 40, 1, ""),
+      num("UI.dartsPerTurn", "Darts per visit", 1, 6, 1, "", "game"),
+      num("UI.undoSteps", "How far \"Undo\" goes back", 1, 200, 1, ""),
+      num("UI.grabRadius", "Grab radius when moving a dart", 0.01, 0.25, 0.01, ""),
+      num("UI.logLines", "Lines in the log beside the board", 3, 40, 1, ""),
     ],
   },
   {
-    title: "Ton",
-    hint: "Ein Signal ist eine Folge von Noten – aufklappen zum Bearbeiten. Jede Änderung "
-      + "wird gleich vorgespielt; dafür muss der Ton oben in der Leiste an sein (♫).",
+    title: "Sounds",
+    hint: "A cue is a sequence of notes – expand it to edit. Every change "
+      + "is played straight away; for that the sound in the top bar has to be on (♫).",
     fields: [
-      num("SOUND.volume", "Lautstärke", 0, 1, 0.05, ""),
-      cue("hit", "Treffer"),
-      cue("turn", "Aufnahme fertig / Spielerwechsel"),
-      cue("win", "Sieg"),
-      cue("hurt", "Treffer beim Gegner (Fightclub)"),
-      cue("heal", "Heilung (Fightclub)"),
-      cue("miss", "Daneben"),
-      cue("chat", "Chatnachricht"),
+      num("SOUND.volume", "Volume", 0, 1, 0.05, ""),
+      cue("hit", "Hit"),
+      cue("turn", "Visit done / player change"),
+      cue("win", "Win"),
+      cue("hurt", "Hit on the opponent (Fight Club)"),
+      cue("heal", "Healing (Fight Club)"),
+      cue("miss", "Miss"),
+      cue("chat", "Chat message"),
     ],
   },
   {
-    title: "Spielerfarben",
+    title: "Player colours",
     fields: [
-      col("PLAYERS.colors.0", "Spieler A"),
-      col("PLAYERS.colors.1", "Spieler B"),
+      col("PLAYERS.colors.0", "Player A"),
+      col("PLAYERS.colors.1", "Player B"),
     ],
   },
   {
-    title: "Scheibe",
-    hint: "Die Farben stecken im gezeichneten Bild – es wird beim Ändern neu gebaut.",
+    title: "Board",
+    hint: "The colours live in the drawn image – it is rebuilt when they change.",
     fields: [
-      col("BOARD.colors.bg", "Hintergrund", "board"),
-      col("BOARD.colors.singleDark", "Single dunkel", "board"),
-      col("BOARD.colors.singleLight", "Single hell", "board"),
-      col("BOARD.colors.ringDark", "Double/Triple dunkel", "board"),
-      col("BOARD.colors.ringLight", "Double/Triple hell", "board"),
-      col("BOARD.colors.bullOuter", "Bull außen", "board"),
-      col("BOARD.colors.bullInner", "Bull innen", "board"),
-      col("BOARD.colors.label", "Zahlen am Rand", "board"),
-      col("BOARD.marker.fill", "Pfeil-Markierung"),
-      col("BOARD.marker.ink", "Zahl in der Markierung"),
-      num("BOARD.marker.r", "Größe der Markierung", 0.015, 0.09, 0.005, ""),
+      col("BOARD.colors.bg", "Background", "board"),
+      col("BOARD.colors.singleDark", "Single dark", "board"),
+      col("BOARD.colors.singleLight", "Single light", "board"),
+      col("BOARD.colors.ringDark", "Double/Triple dark", "board"),
+      col("BOARD.colors.ringLight", "Double/Triple light", "board"),
+      col("BOARD.colors.bullOuter", "Outer bull", "board"),
+      col("BOARD.colors.bullInner", "Inner bull", "board"),
+      col("BOARD.colors.label", "Numbers around the edge", "board"),
+      col("BOARD.marker.fill", "Dart marker"),
+      col("BOARD.marker.ink", "Number in the marker"),
+      num("BOARD.marker.r", "Marker size", 0.015, 0.09, 0.005, ""),
     ],
   },
   {
-    title: "Standardwerte der Spielmodi",
-    hint: "Gilt ab dem nächsten Spiel – das Startfenster des Spiels steht dann schon auf diesem Wert und lässt sich dort weiter einzeln umstellen.",
+    title: "Game mode defaults",
+    hint: "Applies from the next game on – the game's start window is then already set to this value and can still be changed there for that game.",
     fields: [
-      sel("GAME.x01.start", "x01 – Startpunkte", [301, 501, 701, 1001], "game"),
+      sel("GAME.x01.start", "x01 – starting score", [301, 501, 701, 1001], "game"),
       chk("GAME.x01.doubleOut", "x01 – Double-Out", "game"),
-      sel("GAME.sperre.start", "Sperrzahl – Startpunkte", [301, 501, 701], "game"),
-      chk("GAME.sperre.doubleOut", "Sperrzahl – Double-Out", "game"),
-      sel("GAME.sperre.penalty", "Sperrzahl – Treffer auf die Sperrzahl",
-        [["zero", "zählt nicht"], ["bust", "macht die Aufnahme kaputt"]], "game"),
-      sel("GAME.golf.holes", "Golf – Löcher", [9, 18], "game"),
-      num("GAME.golf.miss", "Golf – Punkte für ein verfehltes Loch", 1, 12, 1, "", "game"),
-      sel("GAME.fight.lives", "Fightclub – Leben", [3, 5, 7, 10, 15], "game"),
-      sel("GAME.fight.rotate", "Fightclub – Feldwechsel alle n Runden", [1, 2, 3, 5, 99], "game"),
-      num("GAME.boccia.rounds", "Boccia – Runden", 1, 20, 1, "", "game"),
-      sel("GAME.farbe.rounds", "Farbschlacht – Runden je Spieler", [2, 3, 4, 5], "game"),
-      sel("GAME.erobern.rounds", "Eroberung – Runden je Spieler", [2, 3, 4], "game"),
-      sel("GAME.tower.lives", "Turmverteidigung – Burgleben", [10, 15, 20, 30], "game"),
-      sel("GAME.tower.winWave", "Turmverteidigung – Wellen bis zum Sieg", [10, 15, 20], "game"),
-      sel("GAME.tower.difficulty", "Turmverteidigung – Schwierigkeit",
-        [["easy", "Leicht"], ["medium", "Mittel"], ["hard", "Schwer"], ["hell", "Hölle"]], "game"),
-      sel("GAME.ansage.target", "Ansage – Zielpunkte", [150, 250, 400, 600], "game"),
-      chk("GAME.ansage.lock", "Ansage – getroffene Felder verbrennen", "game"),
-      sel("GAME.finish.rounds", "Finish-Duell – Runden", [5, 10, 15, 20], "game"),
-      sel("GAME.finish.range", "Finish-Duell – Finish-Bereich",
-        [["doppel", "Doppel (2–40)"], ["standard", "Standard (41–98)"],
-          ["gross", "Groß (99–170)"], ["gemischt", "Gemischt (2–170)"]], "game"),
-      chk("GAME.finish.hint", "Finish-Duell – Weg auf der Scheibe vorschlagen", "game"),
+      sel("GAME.lockout.start", "Lockout – starting score", [301, 501, 701], "game"),
+      chk("GAME.lockout.doubleOut", "Lockout – Double-Out", "game"),
+      sel("GAME.lockout.penalty", "Lockout – hitting the locked number",
+        [["zero", "does not count"], ["bust", "busts the visit"]], "game"),
+      sel("GAME.golf.holes", "Golf – holes", [9, 18], "game"),
+      num("GAME.golf.miss", "Golf – points for a missed hole", 1, 12, 1, "", "game"),
+      sel("GAME.fight.lives", "Fight Club – lives", [3, 5, 7, 10, 15], "game"),
+      sel("GAME.fight.rotate", "Fight Club – switch fields every n rounds", [1, 2, 3, 5, 99], "game"),
+      num("GAME.boccia.rounds", "Boccia – rounds", 1, 20, 1, "", "game"),
+      sel("GAME.paint.rounds", "Paint Battle – rounds per player", [2, 3, 4, 5], "game"),
+      sel("GAME.conquest.rounds", "Conquest – rounds per player", [2, 3, 4], "game"),
+      sel("GAME.tower.lives", "Tower Defence – castle lives", [10, 15, 20, 30], "game"),
+      sel("GAME.tower.winWave", "Tower Defence – waves to win", [10, 15, 20], "game"),
+      sel("GAME.tower.difficulty", "Tower Defence – difficulty",
+        [["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"], ["hell", "Hell"]], "game"),
+      sel("GAME.callshot.target", "Call Shot – target score", [150, 250, 400, 600], "game"),
+      chk("GAME.callshot.lock", "Call Shot – hit fields burn out", "game"),
+      sel("GAME.finish.rounds", "Finish Duel – rounds", [5, 10, 15, 20], "game"),
+      sel("GAME.finish.range", "Finish Duel – finish range",
+        [["doubles", "Doubles (2–40)"], ["standard", "Standard (41–98)"],
+          ["big", "Big (99–170)"], ["mixed", "Mixed (2–170)"]], "game"),
+      chk("GAME.finish.hint", "Finish Duel – suggest a route on the board", "game"),
     ],
   },
   {
-    title: "Eigenes Spiel",
-    hint: "Die Vorlage beschreibt einer KI die Plattform und lässt Platz für die eigene "
-      + "Spielidee – kopieren, ausfüllen, abschicken.",
-    fields: [act("prompt", "Prompt-Vorlage", "In die Zwischenablage")],
+    title: "Your own game",
+    hint: "The template describes the platform to an AI and leaves room for your own "
+      + "game idea – copy, fill in, send.",
+    fields: [act("prompt", "Prompt template", "Copy to clipboard")],
   },
 ];
 
@@ -167,9 +167,9 @@ const ALL = GROUPS.flatMap((g) => g.fields);
 const fieldId = (path) => "set_" + path.replace(/\./g, "_");
 const actId = (key) => "act_" + key;
 
-/* Spielerfarben stehen auch im Stylesheet (Kartenrand, Aura, Tabellenkopf).
-   Darum gehen sie zusaetzlich als CSS-Variablen an :root – einmal als Hex und
-   einmal als "r,g,b" fuer die halbdurchsichtigen Stellen. */
+/* Player colours are also used in the stylesheet (card border, aura, table header).
+   So they also go to :root as CSS variables – once as hex and
+   once as "r,g,b" for the semi-transparent places. */
 export function applyPlayerColors() {
   PLAYERS.colors.forEach((hex, p) => {
     const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",");
@@ -178,8 +178,8 @@ export function applyPlayerColors() {
   });
 }
 
-/* ---------- Formular ---------- */
-/* Ein Signal: zugeklappte Zeile mit Knoepfen, darin eine Zeile je Note. */
+/* ---------- Form ---------- */
+/* A cue: a collapsed row with buttons, inside it one row per note. */
 function cueHtml(f) {
   const notes = normCue(getSetting(f.path));
   const cell = (n, row, c) => {
@@ -191,10 +191,10 @@ function cueHtml(f) {
   };
   return `<details class="cueBox" id="${fieldId(f.path)}">` +
     `<summary><span>${esc(f.label)}</span><span class="cueBtns">` +
-    `<button type="button" class="ghost icon" data-act="play" title="Probehören">▶</button>` +
-    `<button type="button" class="ghost icon" data-act="add" title="Note anhängen">+</button>` +
-    `<button type="button" class="ghost icon" data-act="del" title="Letzte Note löschen">−</button>` +
-    `<button type="button" class="ghost icon" data-act="reset" title="Dieses Signal auf Standard">↺</button>` +
+    `<button type="button" class="ghost icon" data-act="play" title="Preview">▶</button>` +
+    `<button type="button" class="ghost icon" data-act="add" title="Add a note">+</button>` +
+    `<button type="button" class="ghost icon" data-act="del" title="Delete the last note">−</button>` +
+    `<button type="button" class="ghost icon" data-act="reset" title="Reset this cue to default">↺</button>` +
     `</span></summary><table class="cueTable"><tr>` +
     COLS.map((c) => `<th>${esc(c.head)}</th>`).join("") + `</tr>` +
     notes.map((n, row) => `<tr>` + COLS.map((c) => `<td>${cell(n, row, c)}</td>`).join("") + `</tr>`).join("") +
@@ -203,36 +203,36 @@ function cueHtml(f) {
 
 function fieldHtml(f, showBadge) {
   if (f.type === "cue") return cueHtml(f);
-  if (f.type === "action") {                        // kein <label>: der Knopf soll allein reagieren
+  if (f.type === "action") {                        // no <label>: only the button should respond
     return `<div class="setRow"><span>${esc(f.label)}</span>` +
       `<span class="setIn"><button type="button" id="${actId(f.key)}">${esc(f.button)}</button></span></div>`;
   }
   const id = fieldId(f.path), v = getSetting(f.path);
   const badge = !showBadge ? ""
-    : f.effect === "board" ? `<em class="tag">Scheibe neu</em>`
-    : f.effect === "game" ? `<em class="tag">ab nächstem Spiel</em>` : "";
+    : f.effect === "board" ? `<em class="tag">redraws board</em>`
+    : f.effect === "game" ? `<em class="tag">from next game</em>` : "";
   let input;
   if (f.type === "check") {
     input = `<input type="checkbox" id="${id}"${v ? " checked" : ""}>`;
   } else if (f.type === "color") {
     input = `<input type="color" id="${id}" value="${esc(v)}">`;
   } else if (f.type === "select") {
-    input = `<select id="${id}">` + f.options.map((o) => {          // o = Wert oder [Wert, Text]
+    input = `<select id="${id}">` + f.options.map((o) => {          // o = value or [value, text]
       const [val, text] = Array.isArray(o) ? o : [o, o];
       return `<option value="${esc(val)}"${val == v ? " selected" : ""}>${esc(text)}</option>`;
     }).join("") + `</select>`;
   } else {
     input = `<input type="number" id="${id}" value="${v}" min="${f.min}" max="${f.max}" step="${f.step}">`;
   }
-  return `<label class="setRow" title="Standard: ${esc(defaultSetting(f.path))}">` +
+  return `<label class="setRow" title="Default: ${esc(defaultSetting(f.path))}">` +
     `<span>${esc(f.label)}${badge}</span>` +
-    `<span class="setIn">${input}<i>${esc(f.unit || "")}</i></span></label>`;   // <i> auch leer: haelt die Spalte gerade
+    `<span class="setIn">${input}<i>${esc(f.unit || "")}</i></span></label>`;   // <i> even when empty: keeps the column straight
 }
 
 function formHtml() {
   return GROUPS.map((g) => {
-    // Haben alle Felder einer Gruppe dieselbe Wirkung, sagt das der Hinweis darueber –
-    // dann bleibt das Abzeichen an jeder Zeile weg.
+    // If every field of a group has the same effect, the hint above says so –
+    // then the badge on each row is left out.
     const mixed = g.fields.some((f) => f.effect !== g.fields[0].effect);
     return `<section class="setGroup"><h3>${esc(g.title)}</h3>` +
       (g.hint ? `<p class="hint">${esc(g.hint)}</p>` : "") +
@@ -240,7 +240,7 @@ function formHtml() {
   }).join("");
 }
 
-/* Wert uebernehmen und nur sichern, was vom Standard abweicht. */
+/* Take the value and only save what differs from the default. */
 function persistPath(path, v, isCue) {
   setSetting(path, v);
   const map = savedSettings();
@@ -250,9 +250,9 @@ function persistPath(path, v, isCue) {
 }
 const persist = (f, v) => persistPath(f.path, v, f.type === "cue");
 
-/* Die Farben des Designs uebernehmen, die nicht im Stylesheet stehen koennen:
-   die gezeichnete Scheibe und die Spielerfarben. Wer danach einzelne Farben
-   aendert, behaelt sie – bis zum naechsten Designwechsel. */
+/* Adopt the theme colours that cannot live in the stylesheet:
+   the drawn board and the player colours. Anyone who then changes
+   single colours keeps them – until the next theme change. */
 function adoptPalette(id) {
   const t = THEMES[id] || {};
   Object.entries(t.board || {}).forEach(([k, hex]) => persistPath("BOARD.colors." + k, hex));
@@ -261,7 +261,7 @@ function adoptPalette(id) {
   applyPlayerColors();
 }
 
-/* Wert aus dem Feld holen und in den Grenzen halten. */
+/* Read the value from the field and keep it within bounds. */
 function readField(f, el) {
   if (f.type === "check") return el.checked;
   if (f.type === "color") return el.value;
@@ -271,8 +271,8 @@ function readField(f, el) {
   return Math.min(f.max, Math.max(f.min, v));
 }
 
-/* ---------- Oeffentlich ---------- */
-/* hooks: {onLive, onBoard} – vom Aufrufer, damit dieses Modul die Spiele nicht kennt. */
+/* ---------- Public ---------- */
+/* hooks: {onLive, onBoard} – from the caller, so this module does not need to know the games. */
 export function initSettings(hooks = {}) {
   const box = $("settingsBody");
   box.innerHTML = formHtml();
@@ -290,7 +290,7 @@ export function initSettings(hooks = {}) {
     const el = $(fieldId(f.path));
     const apply = () => {
       const v = readField(f, el);
-      if (f.type !== "color" && f.type !== "check") el.value = v;   // Grenzen zurueckmelden
+      if (f.type !== "color" && f.type !== "check") el.value = v;   // report the clamped value back
       persist(f, v);
       if (f.path.startsWith("PLAYERS.colors")) applyPlayerColors();
       if (f.path === "SOUND.volume") play("hit");
@@ -298,7 +298,7 @@ export function initSettings(hooks = {}) {
       if (f.path === "UI.theme") {
         applyTheme(v);
         adoptPalette(v);
-        initSettings(hooks);           // Formular zeigt jetzt die Farben des Designs
+        initSettings(hooks);           // the form now shows the theme's colours
       }
       if (f.effect === "board") hooks.onBoard && hooks.onBoard();
       else hooks.onLive && hooks.onLive();
@@ -307,8 +307,8 @@ export function initSettings(hooks = {}) {
     if (f.type === "color") el.oninput = apply;
   });
 
-  /* Ein Signal: Felder lesen, sichern, vorspielen. Die Knoepfe bauen die Zeilen
-     danach neu auf, darum wird anschliessend frisch verdrahtet. */
+  /* A cue: read the fields, save, play. The buttons rebuild the rows
+     afterwards, which is why everything is wired up fresh. */
   function wireCue(f) {
     const box = $(fieldId(f.path));
     const rows = () => [...box.querySelectorAll("tr")].slice(1);
@@ -329,7 +329,7 @@ export function initSettings(hooks = {}) {
     });
     box.querySelectorAll("[data-act]").forEach((b) => {
       b.onclick = (ev) => {
-        ev.preventDefault();                       // sonst klappt der Knopf das Signal zu
+        ev.preventDefault();                       // otherwise the button collapses the cue
         const act = b.dataset.act;
         if (act === "play") return play(f.key);
         if (act === "reset") return rebuild(normCue(defaultSetting(f.path)));
@@ -345,7 +345,7 @@ export function initSettings(hooks = {}) {
 
   $("settingsReset").onclick = () => {
     resetSettings();
-    initSettings(hooks);                 // Formular mit den Standardwerten neu aufbauen
+    initSettings(hooks);                 // rebuild the form with the defaults
     applyPlayerColors();
     hooks.onBoard && hooks.onBoard();
   };
