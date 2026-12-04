@@ -1101,6 +1101,34 @@ const GameBase = {
   hits(darts) { return darts.map(nameOf).join(" "); },
 };
 
+/* May a game state from this sender replace ours? (online)
+
+   Without this check every browser in the lobby took every state that
+   arrived. A browser that had fallen behind - a stale tab, a reload at the
+   wrong moment, a bug - and thought it was its turn overwrote the match for
+   everyone.
+
+   The rule follows who calculates (see inControl()):
+     - the host may always: settings, new game, new leg, a skipped seat;
+     - anyone else only while they own the seat that is throwing in OUR
+       current state - the bull-off counts the player bulling off. That
+       includes the one message in which the thrower hands the turn on.
+   Before the first seat assignment the host is not known yet; then
+   everything is taken, as before. Replayed states (after a reload) do not
+   come here at all: they are the server's last word.
+
+   g        our current state of this game (may be null)
+   from     the sender's browser ID
+   ownerOf  seat -> browser ID
+   host     the host's browser ID, "" if not known yet */
+export function senderMayDrive(g, from, ownerOf, host) {
+  if (!from) return false;
+  if (!host || from === host) return true;
+  if (!g || g.phase === "setup" || g.phase === "done") return false;
+  const seat = g.phase === "bull" ? g.bullPlayer : g.thrower;
+  return ownerOf(seat) === from;
+}
+
 /* Build a game: base + its own rules. */
 
 export function defineGame(spec) { return Object.assign(Object.create(GameBase), spec); }

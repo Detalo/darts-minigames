@@ -34,6 +34,10 @@ repository's Security tab, which reaches the maintainer privately.
   when the server restarts.
 - **Agents** report the board's state. It is kept in memory, counts as offline
   after 30 seconds without a report and is deleted after 10 minutes.
+- **Lobby identities:** each browser tab makes a random secret key and keeps it in
+  `sessionStorage`. It is sent with every lobby message; the server derives the
+  sender's public ID from it and never stores or forwards the key itself. Nobody can
+  send in someone else's name, and only the host can hand out the seats.
 - **No accounts, no cookies, no tracking, no third-party requests.** The lobby or
   agent code is the only key, so share it only with the people you play with.
 

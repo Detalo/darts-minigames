@@ -44,7 +44,7 @@
        leave(). open() used to clean up via leave() and wrote nothing back
        on restore – the lobby then survived exactly one reload, and on the
        second you were left with nothing.
-     * Your own ID lives in sessionStorage. It survives the reload
+     * Your own key (and with it your ID) lives in sessionStorage. It survives the reload
        (otherwise you would take your own messages for someone else's and
        lose your seats), but applies per tab – two tabs are two
        participants.
@@ -53,9 +53,11 @@
        messages may also be your own; duplicates are caught by the
        sequence number. */
 
+import { idOf } from "./sha256.js";
+
 const SEND_URL = "/api/lobby/send";
 const STORE = "darts.lobby";
-const ME_KEY = "darts.me";
+const KEY_KEY = "darts.key";
 
 /* Without easily confused characters – the code is read aloud and typed in. */
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -72,6 +74,7 @@ let busy = () => false;  // is a game running right now? (set by main.js)
 let es = null;
 let gen = 0;
 let lastSeq = 0;       // highest sequence number seen in this lobby
+let hostId = "";       // who sent the last seat assignment - only the host does
 
 function rnd(n) {
   const r = new Uint32Array(n);
@@ -80,18 +83,26 @@ function rnd(n) {
   return Array.from(r, (v) => ALPHABET[v % ALPHABET.length]).join("");
 }
 
-/* Your own ID, so your own message can be recognised in the stream and
-   skipped – the server sends to everyone, including the sender. Kept in
-   sessionStorage so a reload keeps the same ID. */
-const me = (() => {
+/* Your own secret key and the public ID derived from it.
+
+   The key goes with every message you send; the server derives your ID from
+   it and puts that in as the sender (id_of() in server.py). That is why
+   nobody can send under someone else's ID: they would need the key, and it
+   never leaves this browser except to the server. The ID is public - it is
+   in every message and in the list of who is connected.
+
+   Kept in sessionStorage so a reload keeps the same key and ID, but per tab:
+   two tabs are two participants. */
+const key = (() => {
   try {
-    const v = sessionStorage.getItem(ME_KEY);
-    if (v) return v;
-    const fresh = rnd(12);
-    sessionStorage.setItem(ME_KEY, fresh);
+    const v = sessionStorage.getItem(KEY_KEY);
+    if (v && /^[A-HJ-NP-Z2-9]{24}$/.test(v)) return v;
+    const fresh = rnd(24);
+    sessionStorage.setItem(KEY_KEY, fresh);
     return fresh;
-  } catch (e) { return rnd(12); }      // private mode: then a new one per load
+  } catch (e) { return rnd(24); }      // private mode: then a new one per load
 })();
+const me = idOf(key);
 
 const msgSubs = [];
 const stateSubs = [];
@@ -107,6 +118,10 @@ export const myId = () => me;
 export const seatList = () => seats.slice();
 export const seatCount = () => seats.length;
 export const ownerOf = (p) => seats[p];
+/* The host's ID: the sender of the last seat assignment. The server only
+   lets the host send one (NotOwner in server.py). Empty until the first one
+   has arrived. */
+export const hostOf = () => (isHost() ? me : hostId);
 export const owns = (p) => !isOnline() || seats[p] === me;
 export const mySeats = () => seats.map((id, p) => (id === me ? p : -1)).filter((p) => p >= 0);
 export const fixedName = (p) => (isOnline() ? fixed[p] || "" : "");
@@ -215,9 +230,13 @@ function open(kind, c) {
     const own = d.from === me;
     // The seat assignment is the same for everyone, the host himself too
     // after a reload - hence before the echo check.
-    if (d.payload.kind === "seats") { adoptSeats(d.payload); return announce(); }
+    if (d.payload.kind === "seats") {
+      if (d.from) hostId = String(d.from);
+      adoptSeats(d.payload);
+      return announce();
+    }
     if (own && !d.replay && d.payload.kind !== "chat") return;
-    const msg = Object.assign({}, d.payload, { own, replay: !!d.replay });
+    const msg = Object.assign({}, d.payload, { own, replay: !!d.replay, from: String(d.from || "") });
     msgSubs.forEach((f) => f(msg));
   };
   es.onerror = () => { if (myGen === gen) { peers = 0; announce(); } };
@@ -228,7 +247,7 @@ function open(kind, c) {
 function close() {
   gen += 1;
   if (es) { es.close(); es = null; }
-  mode = "off"; code = ""; peers = 0; lastSeq = 0;
+  mode = "off"; code = ""; peers = 0; lastSeq = 0; hostId = "";
   ids = []; seats = []; skip = []; known = []; fixed = {};
 }
 
@@ -357,7 +376,7 @@ async function post(payload) {
     const r = await fetch(SEND_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, from: me, payload }),
+      body: JSON.stringify({ code, key, payload }),
     });
     const d = await r.json().catch(() => ({}));
     if (r.ok && typeof d.peers === "number" && d.peers !== peers) {

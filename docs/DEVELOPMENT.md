@@ -99,6 +99,27 @@ means: the same tab, reloaded – the id lives in sessionStorage. A tab that was
 closed and opened again is a new participant; the host gives it its seat back
 in the seat assignment.
 
+**Who may move the match on.** Every browser keeps its own copy of the game state
+and takes a new one only from the host, or from the browser that owns the seat
+throwing in its *current* copy (`senderMayDrive()` in core/game.js, checked in
+main.js). A tab that fell behind and thinks it is its turn can no longer
+overwrite the match for everyone; the others log "ignored a game state" in the
+console. States replayed after a reload are always taken. The host is whoever
+sent the last seat assignment.
+
+**Senders cannot be forged.** Each browser keeps a random secret key per tab
+(sessionStorage) and sends it with every lobby message. The server derives the
+sender's public ID from it (`id_of()` in server.py: the first 12 bytes of
+SHA-256 mapped onto the code alphabet) and writes that into the message;
+whatever the body claims is ignored, and a message without a key is refused.
+The browser computes the same ID itself (`core/sha256.js`, plain JavaScript,
+because `crypto.subtle` is missing over plain http). Seat assignments are only
+accepted from the lobby's owner – whoever sent the first one – while that owner
+has a stream open; once the owner is gone, the next one to send seats takes
+over, so a host who closed the tab can come back. Names follow the verified
+sender too: a "who" message renames only its own sender, and a chat line only
+names a seat its sender owns.
+
 Each game says on its tile how many players it takes (`players: [min, max]` in
 the description). If the chosen number doesn't fit, the tile is faded. The
 order at the board is set by the bull-off (`g.order`); "taking turns" always

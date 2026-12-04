@@ -64,6 +64,21 @@ BUILD = _build_id()
 PORT = int(os.environ.get("PORT", "8080"))
 
 CODE_RE = re.compile(r"^[A-Z0-9]{6,16}$")
+
+# Who sent a lobby message is not the browser's word for it. Each browser keeps
+# a random secret key (sessionStorage) and sends it with every message; its
+# public ID is derived from that key here. Nobody can send under someone
+# else's ID without their key, and the key itself never goes to anyone else.
+# The browser computes the same ID (core/sha256.js) - both sides must agree:
+# the first 12 bytes of SHA-256(key), each mapped onto this alphabet.
+ID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+KEY_RE = re.compile(r"^[A-HJ-NP-Z2-9]{20,64}$")
+ID_RE = re.compile(r"^[A-HJ-NP-Z2-9]{12}$")
+
+
+def id_of(key):
+    digest = hashlib.sha256(key.encode("ascii")).digest()
+    return "".join(ID_ALPHABET[b % 32] for b in digest[:12])
 COMMANDS = ("start", "stop", "reset")
 
 # Limits. Without them a stranger can take the service down with a single
@@ -181,6 +196,10 @@ def history_put(hid, blob, base):
 
 
 class RoomsFull(Exception):
+    pass
+
+
+class NotOwner(Exception):
     pass
 
 
@@ -325,8 +344,10 @@ class Lobbies:
     def _new(self, now):
         # who: the browser's id per stream - so the host sees who is there
         # right now, not only how many. seats: the last seat assignment.
+        # owner: the ID that may hand out seats - the one who sent the first
+        # seat assignment, i.e. whoever opened the lobby.
         return {"msg": None, "seats": None, "chat": [], "seen": now, "subs": [],
-                "who": {}, "seq": 0}
+                "who": {}, "seq": 0, "owner": ""}
 
     def _drop_dead(self, now):
         for code in [c for c, v in self._l.items()
@@ -361,6 +382,14 @@ class Lobbies:
                         raise RoomsFull()
                 v = self._new(now)
                 self._l[code] = v
+            # Seats: the owner hands them out. Someone else only while the
+            # owner has no stream open - then they take over: the host who
+            # closed the tab and came back with a new one, or a restarted
+            # server. A stranger with the code cannot reassign the seats under
+            # a connected host.
+            if kind == "seats" and v["owner"] and v["owner"] != msg.get("from") \
+                    and v["owner"] in v["who"].values():
+                raise NotOwner()
             v["seq"] += 1
             v["seen"] = now
             msg = dict(msg, seq=v["seq"])
@@ -375,6 +404,7 @@ class Lobbies:
                 v["msg"] = msg
             elif kind == "seats":
                 v["seats"] = msg
+                v["owner"] = msg.get("from") or v["owner"]
             subs = list(v["subs"])
         self._fan(subs, msg)
         return len(subs), msg["seq"]
@@ -615,9 +645,15 @@ class Handler(SimpleHTTPRequestHandler):
                            "name": str(payload.get("name") or "")[:MAX_CHAT_NAME],
                            "i": payload.get("i") if payload.get("i") in (0, 1, 2, 3) else 0,
                            "t": time.time()}
-            who = str(body.get("from") or "")[:40]
+            # The sender is whoever holds the key - not what the body claims.
+            key = str(body.get("key") or "")
+            if not KEY_RE.match(key):
+                return self._json(400, {"error": "missing key - reload the page"})
+            who = id_of(key)
             try:
                 n, seq = lobbies.send(code, {"from": who, "payload": payload})
+            except NotOwner:
+                return self._json(403, {"error": "only the host hands out seats"})
             except RoomsFull:
                 return self._json(503, {"error": "server is busy"})
             return self._json(200, {"ok": True, "peers": n, "seq": seq})
@@ -647,7 +683,8 @@ class Handler(SimpleHTTPRequestHandler):
             code = str((qs.get("code") or [""])[0]).strip().upper()
             if not valid_code(code):
                 return self._json(400, {"error": "invalid lobby code"})
-            me = re.sub(r"[^A-Za-z0-9]", "", str((qs.get("me") or [""])[0]))[:40]
+            me = str((qs.get("me") or [""])[0])
+            me = me if ID_RE.match(me) else ""
             return self._lobby_stream(code, me)
         if u.path == "/api/history":
             hid = str((parse_qs(u.query).get("id") or [""])[0])

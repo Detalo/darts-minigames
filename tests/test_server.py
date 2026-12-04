@@ -29,6 +29,10 @@ server.limiter = server.RateLimit(rate=1000.0, burst=1000)
 server.history_limiter = server.RateLimit(rate=1000.0, burst=1000)
 server.Handler.log_message = lambda *a: None      # keep the test output clean
 
+# Two browsers' secret keys (see id_of() in server.py).
+KEY_A = "AAAAAAAAAAAAAAAAAAAAAAAA"
+KEY_B = "BBBBBBBBBBBBBBBBBBBBBBBB"
+
 
 def setUpModule():
     global PORT, HTTPD
@@ -178,7 +182,7 @@ class Agent(unittest.TestCase):
 class Lobby(unittest.TestCase):
     def test_chat_is_trimmed_and_rebuilt(self):
         code = "LOBBYCHAT1"
-        status, reply = post("/api/lobby/send", {"code": code, "from": "A", "payload": {
+        status, reply = post("/api/lobby/send", {"code": code, "key": KEY_A, "payload": {
             "kind": "chat", "text": "  " + "x" * 500, "name": "n" * 50, "i": 9, "extra": "<b>"}})
         self.assertEqual(status, 200)
         msg = [e for e in sse("/api/lobby/stream?code=" + code, 2) if e.get("replay")][0]
@@ -189,17 +193,17 @@ class Lobby(unittest.TestCase):
         self.assertEqual(p["i"], 0)
 
     def test_empty_chat_line_is_refused(self):
-        status, _ = post("/api/lobby/send", {"code": "LOBBYCHAT2", "payload": {"kind": "chat", "text": "   "}})
+        status, _ = post("/api/lobby/send", {"code": "LOBBYCHAT2", "key": KEY_A, "payload": {"kind": "chat", "text": "   "}})
         self.assertEqual(status, 400)
 
     def test_replay_comes_in_sequence_order(self):
         """The browser drops anything not newer than what it has seen - so the
         game state must not come after newer chat lines."""
         code = "LOBBYSEQ01"
-        post("/api/lobby/send", {"code": code, "payload": {"kind": "chat", "text": "one"}})
-        post("/api/lobby/send", {"code": code, "payload": {"kind": "state", "game": "x01", "g": {}}})
-        post("/api/lobby/send", {"code": code, "payload": {"kind": "chat", "text": "two"}})
-        post("/api/lobby/send", {"code": code, "payload": {"kind": "hello"}})     # passed on, not kept
+        post("/api/lobby/send", {"code": code, "key": KEY_A, "payload": {"kind": "chat", "text": "one"}})
+        post("/api/lobby/send", {"code": code, "key": KEY_A, "payload": {"kind": "state", "game": "x01", "g": {}}})
+        post("/api/lobby/send", {"code": code, "key": KEY_A, "payload": {"kind": "chat", "text": "two"}})
+        post("/api/lobby/send", {"code": code, "key": KEY_A, "payload": {"kind": "hello"}})     # passed on, not kept
         events = sse("/api/lobby/stream?code=%s&me=TEST" % code, 4)
         self.assertTrue(events[0]["hello"])
         replay = [e for e in events if e.get("replay")]
@@ -210,14 +214,77 @@ class Lobby(unittest.TestCase):
     def test_only_the_latest_state_is_kept(self):
         code = "LOBBYSEQ02"
         for n in range(3):
-            post("/api/lobby/send", {"code": code, "payload": {"kind": "state", "n": n}})
+            post("/api/lobby/send", {"code": code, "key": KEY_A, "payload": {"kind": "state", "n": n}})
         events = sse("/api/lobby/stream?code=" + code, 3)
         states = [e for e in events if e.get("replay")]
         self.assertEqual([e["payload"]["n"] for e in states], [2])
 
     def test_payload_must_be_an_object(self):
-        status, _ = post("/api/lobby/send", {"code": "LOBBYBAD01", "payload": "hi"})
+        status, _ = post("/api/lobby/send", {"code": "LOBBYBAD01", "key": KEY_A, "payload": "hi"})
         self.assertEqual(status, 400)
+
+
+class LobbySender(unittest.TestCase):
+    """The sender of a lobby message comes from the key, not from the body."""
+
+    def test_id_matches_the_browser(self):
+        # The same value as tests/js/sha256.test.mjs computes in the browser code.
+        self.assertEqual(server.id_of("TESTKEY23456789ABCDEFGHJK"), "STHDTGAAK6XC")
+
+    def test_without_a_valid_key_nothing_is_sent(self):
+        for key in (None, "", "short", "lowercase-not-allowed-here-at-all", "I0" * 12):
+            body = {"code": "LOBBYKEY01", "payload": {"kind": "state"}}
+            if key is not None:
+                body["key"] = key
+            self.assertEqual(post("/api/lobby/send", body)[0], 400, key)
+
+    def test_a_claimed_sender_is_ignored(self):
+        code = "LOBBYKEY02"
+        post("/api/lobby/send", {"code": code, "key": KEY_B, "from": server.id_of(KEY_A),
+                                  "payload": {"kind": "state", "n": 1}})
+        msg = [e for e in sse("/api/lobby/stream?code=" + code, 2) if e.get("replay")][0]
+        self.assertEqual(msg["from"], server.id_of(KEY_B))
+
+    def test_only_the_host_hands_out_seats_while_connected(self):
+        code = "LOBBYSEAT1"
+        host, other = server.id_of(KEY_A), server.id_of(KEY_B)
+        seats = lambda key: post("/api/lobby/send", {"code": code, "key": key,
+                                                      "payload": {"kind": "seats", "seats": ["X"]}})[0]
+        self.assertEqual(seats(KEY_A), 200, "the first one to hand out seats is the host")
+        # Keep the host's stream open in the background.
+        c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=5)
+        c.request("GET", "/api/lobby/stream?code=%s&me=%s" % (code, host))
+        r = c.getresponse()
+        r.fp.readline()
+        deadline = time.time() + 3
+        while host not in server.lobbies.ids(code) and time.time() < deadline:
+            time.sleep(0.05)
+        try:
+            self.assertEqual(seats(KEY_B), 403, "a stranger with the code")
+            self.assertEqual(seats(KEY_A), 200)
+        finally:
+            c.close()
+
+    def test_someone_else_takes_over_seats_once_the_host_is_gone(self):
+        """E.g. the host coming back from a new tab, with a new key."""
+        lob = server.Lobbies()
+        host, other = server.id_of(KEY_A), server.id_of(KEY_B)
+        seats = lambda who: lob.send("TAKEOVER01", {"from": who, "payload": {"kind": "seats"}})
+        seats(host)
+        q, _, _ = lob.subscribe("TAKEOVER01", host)
+        with self.assertRaises(server.NotOwner):
+            seats(other)
+        lob.unsubscribe("TAKEOVER01", q)
+        seats(other)                                  # host gone: allowed, and now the owner
+        q2, _, _ = lob.subscribe("TAKEOVER01", other)
+        with self.assertRaises(server.NotOwner):
+            seats(host)
+        lob.unsubscribe("TAKEOVER01", q2)
+
+    def test_stream_ids_must_look_like_ids(self):
+        code = "LOBBYIDS01"
+        events = sse("/api/lobby/stream?code=%s&me=%s" % (code, "<b>x</b>"), 1)
+        self.assertEqual(events[0]["ids"], [])
 
 
 class History(unittest.TestCase):

@@ -8,6 +8,7 @@ import { play, soundOn, toggleSound } from "./core/sound.js";
 import * as awake from "./core/awake.js";
 import * as screen from "./core/screen.js";
 import { barIcon } from "./core/icons.js";
+import { senderMayDrive } from "./core/game.js";
 import * as link from "./core/link.js";
 import { initSettings, openSettings } from "./core/settings.js";
 import { fromLink, initStats, renderStats } from "./core/statsview.js";
@@ -182,6 +183,12 @@ lobby.onMessage((msg) => {
   if (!msg || msg.kind !== "state") return;
   const spec = byId[msg.game];
   if (!spec) return;
+  // Only the browser whose turn it is (or the host) may move the match on -
+  // see senderMayDrive() in core/game.js.
+  if (!msg.replay && !senderMayDrive(spec.g, msg.from, lobby.ownerOf, lobby.hostOf())) {
+    console.warn("lobby: ignored a game state from", msg.from, "- not their turn");
+    return;
+  }
   setRemoteNames(msg.names);
   // Adopt the state first, only then build the view. The other way round,
   // enter() creates a fresh game (this.g is still empty) and sends it to the
