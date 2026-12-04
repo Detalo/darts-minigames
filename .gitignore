@@ -3,3 +3,4 @@
 .build-windows/
 darts-minigames-agent-windows.zip
 __pycache__/
+data/
