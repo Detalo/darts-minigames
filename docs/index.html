@@ -147,7 +147,8 @@ code { font-family: var(--code); font-size: 0.92em; }
   background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background-color 200ms ease, opacity 240ms ease; }
 .rows b { font-size: 1.3rem; font-weight: 600; letter-spacing: -0.01em; }
 .rows span { font-size: var(--step-body); line-height: 1.4; }
-.rows button[aria-current="true"] { background: rgba(15, 17, 23, 0.12); }
+/* A light band, not a dark one: on the deep folder colours a darker band took the text below 4.5:1. */
+.rows button[aria-current="true"] { background: rgba(255, 255, 255, 0.18); }
 .rows:hover button:not(:hover), .rows:focus-within button:not(:focus-visible):not(:hover) { opacity: 0.55; }
 .rows:hover button:hover { opacity: 1; }
 .preview { position: sticky; top: 24px; margin: 0; }
