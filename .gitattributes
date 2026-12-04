@@ -1,9 +1,3 @@
-# Keine Umwandlung von Zeilenenden - die Dateien liegen so im Repo, wie sie auf
-# der VM liegen. Das ist Absicht: der Bestand ist gemischt (index.html, main.js
-# und core/link.js mit CRLF, der Rest mit LF). Wuerde Git hier normalisieren,
-# saehe der erste Vergleich mit der laufenden Fassung so aus, als waere jede
-# Datei geaendert.
-#
-# Vereinheitlichen auf LF ist sinnvoll - aber als eigener, bewusster Commit,
-# nicht als Nebenwirkung des Auscheckens.
+# Line endings are left exactly as committed. Some files use CRLF, most use LF;
+# converting them on checkout would show every file as changed.
 * -text

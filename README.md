@@ -24,7 +24,8 @@ for the jack. Two players at one board, or online against a friend.
 
 ## Play in a minute
 
-1. Start the server: `python3 server.py` (Python 3.9 or newer, nothing to install)
+1. Start the server: `python3 server.py` (Python 3.9 or newer, nothing to install),
+   or with Docker: `docker compose up -d`
 2. Open http://localhost:8080
 3. Pick a game and click your darts onto the board, or connect your Autodarts
    board under **Board**.
@@ -42,6 +43,7 @@ for the jack. Two players at one board, or online against a friend.
 - [Connect a board](docs/ANBINDUNG.md)
 - [Host it for others](deploy/README.md)
 - [How it works and how to add a game](docs/ENTWICKLUNG.md)
+- [Privacy and security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 The interface and the guides are in German. Licence: [MIT](LICENSE). Not affiliated
 with Autodarts.

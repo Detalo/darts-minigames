@@ -20,3 +20,5 @@ TLS (Beispiel fuer nginx in `../docs/ANBINDUNG.md`, Abschnitt „Fuer den Betrei
 
 Das Windows-Paket fuer den Agenten baut `../tools/build-windows-paket.sh
 https://deine-adresse` einmal auf dem Server; es landet in `agent/`.
+
+Mit Docker statt systemd: `docker compose up -d` im Hauptordner (siehe `../compose.yaml`).

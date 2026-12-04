@@ -1,0 +1,15 @@
+name: Idea or new game
+description: Suggest a feature or a new game mode.
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: For a new game, describe a round, the scoring and how someone wins.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it be fun or useful?

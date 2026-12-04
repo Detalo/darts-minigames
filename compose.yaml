@@ -1,0 +1,15 @@
+# docker compose up -d   ->   http://localhost:8080
+services:
+  darts-minigames:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      # The address your reverse proxy connects from, as the container sees it
+      # (often the Docker network's gateway, e.g. 172.18.0.1). Without it the
+      # rate limit counts all visitors as one.
+      TRUSTED_PROXIES: "127.0.0.1"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
