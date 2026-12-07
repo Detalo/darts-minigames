@@ -21,6 +21,7 @@ export default defineGame({
   blurb: "Every point pulls the rope to your side.",
   rules: [
     "Player A pulls to the left, Player B to the right. With three or four players, A and C pull together against B and D.",
+    "With three players B pulls alone, so B's points count double.",
     "Every point of a visit pulls the rope exactly that far towards your own side.",
     "Whoever pulls the rope to their own line wins at once.",
     "After the last round the side the rope is on wins. Exactly in the middle: a draw.",
@@ -41,23 +42,25 @@ export default defineGame({
   startNote() { return `${this.g.goal} points to the line`; },
 
   pts(darts) { return darts.reduce((s, t) => s + scoreOf(t), 0); },
+  /* With three players B stands alone against A and C: double weight keeps it fair. */
+  weight(p) { return this.n() === 3 && side(p) === 1 ? 2 : 1; },
   livePos() {
     const g = this.g;
     if (g.phase !== "play") return g.pos;
-    return g.pos + side(g.thrower) * this.pts(this.pending);
+    return g.pos + side(g.thrower) * this.weight(g.thrower) * this.pts(this.pending);
   },
 
   onTurn(darts) {
     const g = this.g, p = g.thrower;
     const k = this.pts(darts);
-    g.pos += side(p) * k;
+    g.pos += side(p) * this.weight(p) * k;
     g.pulled[p] += k;
     g.last = { p, k };
     if (Math.abs(g.pos) >= g.goal) {
       this.finish(`${this.team(side(p))} wins`, `The rope is over the line · ${this.name(p)} pulled ${k} last`);
       return null;
     }
-    return { main: `${this.name(p)} pulls ${k}`, cue: k ? "turn" : "miss" };
+    return { main: `${this.name(p)} pulls ${k}` + (this.weight(p) > 1 && k ? " (counts double)" : ""), cue: k ? "turn" : "miss" };
   },
 
   onRound(turns, msg) {

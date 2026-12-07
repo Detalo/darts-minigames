@@ -3,7 +3,7 @@
    target number in one visit scores a Shanghai and wins at once.
    Otherwise the most points win after the last round. */
 import { defineGame } from "../core/game.js";
-import { R, markWedge, numberWedge, scoreOf, segOf } from "../core/board.js";
+import { markWedge, scoreOf, segOf } from "../core/board.js";
 import { play } from "../core/sound.js";
 import { GAME } from "../config.js";
 import { esc } from "../core/dom.js";

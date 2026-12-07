@@ -4,6 +4,7 @@
 import { $, esc } from "./dom.js";
 import * as history from "./history.js";
 import { qrSvg } from "./qr.js";
+import { iconSvg } from "./icons.js";
 
 let filter = "";                   // game id or "" for all
 let shown = 20;                    // this many games are in the list
@@ -57,7 +58,7 @@ function gameHtml(e) {
     const s = (e.p || [])[p] || {};
     const win = e.winner === p;
     return `<div class="histP${win ? " win" : ""}" style="--pc:var(--p${p})">` +
-      `<b>${win ? "🏆 " : ""}${esc(nm)}</b>` +
+      `<b>${win ? iconSvg("trophy") + " " : ""}${esc(nm)}</b>` +
       (s.v !== "" && s.v !== undefined ? `<span class="v">${esc(s.v)}</span>` : "") +
       `<small>${s.i ? esc(s.i) + " · " : ""}avg ${avg(s.pts, s.d)}</small></div>`;
   }).join("");

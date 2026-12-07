@@ -18,15 +18,18 @@ export default defineGame({
   blurb: `The classic: from ${GAME.x01.start} down to zero.`,
   rules: [
     "Bull-off: one dart each, closest to the bull throws first – play then goes round in that order.",
-    "Everyone starts on 501; each visit (3 darts) is subtracted.",
+    `Everyone starts on ${GAME.x01.start}; each visit (3 darts) is subtracted.`,
     "First to reach exactly 0 wins the leg – with Double-Out the last dart must be a double (Bullseye counts as a double).",
     "With more players the leg is played to the end: whoever reaches 0 has their place, the others play on for the remaining places until only one is left.",
     "Bust: below 0, exactly 1 (with Double-Out) or 0 without a double – the score reverts to before the visit and the remaining darts are lost.",
     "The last player of the previous leg throws first in the next one.",
   ],
-  setup: [{ key: "doubleOut", type: "check", label: "Double-Out", def: true }],
+  setup: [
+    { key: "start", type: "select", label: "Start score", options: [301, 501, 701, 1001], def: GAME.x01.start },
+    { key: "doubleOut", type: "check", label: "Double-Out", def: true },
+  ],
   stats: [
-    { key: "score", kind: "big", init: 501 },
+    { key: "score", kind: "big", init: GAME.x01.start },
     { key: "avg", kind: "small" },
     { key: "legs", kind: "small" },
   ],

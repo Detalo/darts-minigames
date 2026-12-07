@@ -2,6 +2,40 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org).
 
+## 2.2.0 – 2026-12-07
+
+- **Server:** history files not written for a year are cleared out when the folder is
+  full, and one address may create at most 30 new history files a day (otherwise one
+  visitor could fill the folder and lock everyone else out). No directory listings,
+  and versioned JS/CSS files are cached by the browser for good. On Windows the
+  server no longer serves `.js` files from outside `static/`.
+- **Docker:** `--build-arg AGENT_SERVER=https://...` builds the Windows package into the
+  image. Without it, the Board window no longer offers a package that is not there.
+- **Rules:**
+  - Quiz Pot: Undo can no longer bring back a question you already answered.
+  - Bomb, Block Party and Quiz Pot always use three darts, whatever the darts-per-visit
+    setting says. In Bomb the last player with lives left now wins at once.
+  - Tower Defence commits exactly what the preview showed.
+  - Test Match: whoever takes the last wicket no longer throws twice in a row.
+  - Tug of War with three players: the lone player's points count double.
+  - Around the Clock and Horse Race no longer count void darts after the win.
+  - 501: a bust is announced again after taking a dart back. You can now choose 301,
+    501, 701 or 1001 as the start score.
+  - Solo games end with "Game over" instead of "X wins".
+- When the board reports several darts at once, every dart now counts its landing time
+  (Bomb, Bubbles, Zombies, Block Party).
+- With a slow board, a late answer to a direct connection can no longer overwrite a
+  newer one. The page also works when the browser blocks local storage.
+- Player names drop the characters `< > & " ' `` ` `` once, where the name is read, so
+  no template can miss them (the bull-off boxes still could).
+- No more emojis in the games: text, symbols and the drawn icons instead.
+- Chat messages that pop up can be reached with the keyboard, and screen readers
+  announce the big messages above the board.
+- Tidier code: shared helpers in the core (fair shuffle, repeatable random numbers,
+  round end, bed tags), unused imports gone, game logs capped at 60 entries.
+- Tests: `tests/js/rules.test.mjs` for the rule fixes above and
+  `tests/test_server_hardening.py` for the server limits.
+
 ## 2.1.0 – 2026-12-04
 
 - **Docker without the source:** the release comes with a `compose.yaml` that builds

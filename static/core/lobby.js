@@ -155,7 +155,10 @@ export function validCode(c) {
 
 /* Role and code are remembered. */
 function load() {
-  try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; }
+  try {
+    const v = JSON.parse(localStorage.getItem(STORE));
+    return v && typeof v === "object" ? v : {};
+  } catch (e) { return {}; }
 }
 function remember(kind, c) {
   try {
@@ -257,7 +260,8 @@ function adoptSeats(m) {
   if (Array.isArray(m.seats) && m.seats.length) seats = m.seats.map(String).slice(0, 4);
   skip = Array.isArray(m.skip) ? m.skip.map(String) : [];
   known = Array.isArray(m.known) ? m.known.map(String) : known;
-  fixed = m.fixed && typeof m.fixed === "object" ? m.fixed : {};
+  fixed = {};
+  if (m.fixed && typeof m.fixed === "object") Object.keys(m.fixed).forEach((p) => { fixed[p] = String(m.fixed[p] || "").slice(0, 14); });
 }
 
 function sendSeats() {

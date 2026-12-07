@@ -381,9 +381,17 @@ async function renderBookmark(root) {
   };
 }
 
+/* The Windows package is built on the server (tools/build-windows-package.sh)
+   and is missing in a fresh Docker image. Ask once; if it is not there, its
+   card is left out instead of leading to a 404. */
+let zipMissing = false;
+fetch("download/darts-minigames-agent-windows.zip", { method: "HEAD" })
+  .then((r) => { if (!r.ok) { zipMissing = true; renderMode(); } })
+  .catch(() => {});
+
 function renderDownloads(spec) {
   const box = $("boardLinks");
-  const groups = spec.downloads || [];
+  const groups = (spec.downloads || []).filter((x) => !(zipMissing && x.id === "windows-package"));
   box.classList.toggle("hidden", groups.length === 0);
   if (!groups.length) return;
 

@@ -13,7 +13,7 @@
    Pattern A: simulate() plays the darts through from g.land, it is
    committed in onTurn. */
 import { defineGame } from "../core/game.js";
-import { ORDER, R, RING_RULE, ringCounts, ringDim, ringHint, ringSetup, ringShapes, boardTag, markWedge, numberWedge, pt, segOf } from "../core/board.js";
+import { ORDER, R, RING_RULE, ringCounts, ringDim, ringHint, ringSetup, boardTag, markWedge, numberWedge, pt, segOf } from "../core/board.js";
 import { esc, svg } from "../core/dom.js";
 import { play } from "../core/sound.js";
 import { GAME, UI } from "../config.js";

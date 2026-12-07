@@ -98,8 +98,11 @@ export default defineGame({
       g.inn = 2;
       g.down = 0;
       g.bat = this.bowler();
-      g.thrower = g.bat;
-      return this.next("Change of sides", `${this.name(g.bat)} bats – target: ${g.runs[1 - g.bat] + 1} runs`, "turn");
+      // Visits keep alternating: whoever took the last wicket does not throw
+      // twice in a row just because they bat now.
+      g.thrower = 1 - p;
+      const first = g.thrower === g.bat ? "" : ` · ${this.name(g.thrower)} bowls first`;
+      return this.next("Change of sides", `${this.name(g.bat)} bats – target: ${g.runs[1 - g.bat] + 1} runs${first}`, "turn");
     }
     g.thrower = 1 - p;
     this.next(this.name(g.thrower) + (g.thrower === g.bat ? " bats" : " bowls"), `${this.name(p)}: ${text}`,
@@ -116,14 +119,14 @@ export default defineGame({
     const g = this.g;
     if (g.phase === "done") return "";
     const st = this.live();
-    if (st.batting) return this.pending.length ? `${st.total} points · ${st.runs} runs` : `🏏 Batting – over ${PAR} counts`;
-    return "🎯 Bowling – hit the bull";
+    if (st.batting) return this.pending.length ? `${st.total} points · ${st.runs} runs` : `Batting – over ${PAR} counts`;
+    return "Bowling – hit the bull";
   },
 
   stat(p) {
     const g = this.g, st = this.live();
     const add = g.phase === "play" && p === g.bat ? st.runs : 0;
-    return { runs: g.runs[p] + add, info: g.phase !== "play" ? "runs" : p === g.bat ? "🏏 batting" : "🎯 bowling" };
+    return { runs: g.runs[p] + add, info: g.phase !== "play" ? "runs" : p === g.bat ? "batting" : "bowling" };
   },
 
   sideHtml() {

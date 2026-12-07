@@ -154,7 +154,7 @@ export function gameSection(spec) {
   <aside class="col colL">${card(spec, 0)}${card(spec, 2)}${side(spec, 0)}</aside>
   <div class="boardCol">
     <div id="${id}Board" class="boardHost">
-      <div id="${id}Flash" class="flash"></div>
+      <div id="${id}Flash" class="flash" role="status" aria-live="polite"></div>
       ${setup}
     </div>
     ${spec.stage ? `<div id="${id}Stage" class="stage"><div id="${id}StageBody" class="stageBody"></div></div>` : ""}

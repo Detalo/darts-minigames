@@ -12,9 +12,9 @@ import { play } from "../core/sound.js";
 import { GAME, UI } from "../config.js";
 
 const SAFES = {
-  small: { text: "small vault (20–50)", lo: 20, hi: 50 },
-  bank: { text: "bank vault (51–100)", lo: 51, hi: 100 },
-  reserve: { text: "central bank (101–170)", lo: 101, hi: 170 },
+  small: { lo: 20, hi: 50 },
+  bank: { lo: 51, hi: 100 },
+  reserve: { lo: 101, hi: 170 },
 };
 
 export default defineGame({
@@ -68,7 +68,7 @@ export default defineGame({
 
   live() { return this.simulate(this.g.phase === "play" ? this.pending : []); },
 
-  onDart(t) {
+  onDart() {
     const st = this.live();
     if (st.alarm) play("hurt");
     else if (st.open) play("win");

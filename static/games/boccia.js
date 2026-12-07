@@ -4,7 +4,7 @@
 import { defineGame } from "../core/game.js";
 import { coordsOf, distTo, hitMarker, link, mm, nameOf } from "../core/board.js";
 import { esc, svg } from "../core/dom.js";
-import { UI } from "../config.js";
+import { GAME, UI } from "../config.js";
 
 export default defineGame({
   id: "boccia",
@@ -15,12 +15,12 @@ export default defineGame({
   blurb: "Darts as balls: whoever is closest to the jack scores.",
   rules: [
     "A bull-off decides who throws first in round 1.",
-    "10 rounds. Each round a random target point (the jack) is placed on the board.",
+    `${GAME.boccia.rounds} rounds. Each round a random target point (the jack) is placed on the board.`,
     "Everyone throws three darts (balls) at the target.",
     "After all darts, only the player whose best ball is closest to the jack scores.",
     "They get 1 point for each of their balls that is closer to the jack than the best ball of all the others.",
     "Whoever scores throws first in the next round, then play goes round in order. If the best balls are the same distance away, nobody scores.",
-    "Most points after 10 rounds wins.",
+    `Most points after ${GAME.boccia.rounds} rounds wins.`,
   ],
   stats: [{ key: "score", kind: "big" }, { key: "dist", kind: "small" }],
   side: { title: "Rounds", kind: "list" },
@@ -28,7 +28,6 @@ export default defineGame({
   newState() { return { round: 1, scores: this.arr(0), target: null, log: [] }; },
 
   onStart() { this.newRound(); },
-  startNote() { return ""; },
 
   /* Best ball of the visit – for the message when the thrower changes. */
   onTurn(darts) {

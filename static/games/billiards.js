@@ -10,9 +10,9 @@
 
    Pattern A: simulate() plays the darts through from g.next, it is
    committed in onTurnEnd. */
-import { defineGame } from "../core/game.js";
-import { R, RING_RULE, ringCounts, ringHint, ringSetup, ringShapes, segOf } from "../core/board.js";
-import { esc, svg } from "../core/dom.js";
+import { defineGame, shuffle } from "../core/game.js";
+import { RING_RULE, ringCounts, ringHint, ringSetup, ringShapes, segOf } from "../core/board.js";
+import { esc } from "../core/dom.js";
 import { play } from "../core/sound.js";
 import { GAME, UI } from "../config.js";
 
@@ -46,7 +46,7 @@ export default defineGame({
   afterSetup() {
     const g = this.g;
     g.balls = this.arr(() => {
-      const nums = Array.from({ length: 20 }, (_, i) => i + 1).sort(() => Math.random() - 0.5).slice(0, BALLS);
+      const nums = shuffle(Array.from({ length: 20 }, (_, i) => i + 1)).slice(0, BALLS);
       return nums.map((n) => ({ n }));
     });
   },

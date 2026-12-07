@@ -18,8 +18,8 @@
    drawn between rounds (onStart/onRound), never during a visit – so the
    preview stays free of randomness. */
 import { defineGame } from "../core/game.js";
-import { ORDER, R, bedWedge, nameOf, pt, scoreOf, segOf } from "../core/board.js";
-import { esc, svg } from "../core/dom.js";
+import { bedTag, bedWedge, nameOf, scoreOf, segOf } from "../core/board.js";
+import { esc } from "../core/dom.js";
 import { play } from "../core/sound.js";
 import { GAME, UI } from "../config.js";
 
@@ -375,23 +375,7 @@ export default defineGame({
     const [n, m] = partsOfName(aim);
     bedWedge(n, m, this.col(g.thrower), { opacity: 0.55, stroke: "#ffffff", "stroke-width": 0.012 })
       .forEach((el) => layer.appendChild(el));
-    this.paintTag(layer, n, m, String(e.rest));
+    bedTag(layer, n, m, String(e.rest));
   },
 
-  /* Tag with the remaining score next to the highlighted bed. */
-  paintTag(layer, n, m, text) {
-    const r = n === 25 ? 0.17
-      : m === 3 ? R.tIn - 0.115
-      : m === 2 ? R.dIn - 0.125
-      : (R.tOut + R.dIn) / 2;
-    const [x, y] = pt(r, n === 25 ? 0 : ORDER.indexOf(n) * 18);
-    const g = svg("g", { transform: `translate(${x} ${y})` });
-    g.dataset.tag = `translate(${x} ${y})`;     // same size when zooming (board.js)
-    g.appendChild(svg("circle", { r: 0.072, fill: "#12141a", opacity: 0.85 }));
-    const t = svg("text", { "font-size": 0.054, fill: "#ffffff", "font-weight": "700",
-      "text-anchor": "middle", "dominant-baseline": "central" });
-    t.textContent = text;
-    g.appendChild(t);
-    layer.appendChild(g);
-  },
 });

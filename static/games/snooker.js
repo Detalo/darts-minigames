@@ -9,7 +9,7 @@
    Pattern A: simulate() plays the darts through from g.table, and it is
    committed in onTurnEnd. */
 import { defineGame } from "../core/game.js";
-import { ORDER, R, boardTag, markWedge, numberWedge, pt, segOf } from "../core/board.js";
+import { ORDER, R, boardTag, markWedge, pt, segOf } from "../core/board.js";
 import { esc, svg } from "../core/dom.js";
 import { play } from "../core/sound.js";
 import { UI } from "../config.js";

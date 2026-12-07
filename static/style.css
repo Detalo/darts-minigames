@@ -1439,3 +1439,8 @@ html[data-anim="off"] *,html[data-anim="off"] *::before,html[data-anim="off"] *:
 .histQr{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
 .histQr svg{width:180px;height:180px;border-radius:6px;flex:none}
 .histQr .hint{margin:0;max-width:40ch}
+
+/* Small inline icons (core/icons.js) in text: trophy in the history, horse in Horse Race. */
+.histP b .ic,.horse .ic{width:1.1em;height:1.1em;vertical-align:-.2em}
+/* The chat pop is a button (keyboard): no browser button look. */
+button.chatPop{font:inherit;color:inherit;text-align:left}
