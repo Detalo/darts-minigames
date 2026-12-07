@@ -559,8 +559,8 @@ const GameBase = {
     const n = this._noteToShow;
     if (!n || !this.flashEl) return;
     this._noteToShow = null;
-    // The note was written by another browser: show it as text, never as markup.
-    this.flash(esc(n.main || ""), esc(n.sub || ""), Math.min(Number(n.ms) || UI.flashMs, UI.resultMs));
+    // flash() shows it as text; the duration comes from another browser, so cap it.
+    this.flash(n.main, n.sub, Math.min(Number(n.ms) || UI.flashMs, UI.resultMs));
     play(n.cue || "turn");
   },
 
