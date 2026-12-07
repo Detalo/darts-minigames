@@ -1,7 +1,11 @@
 # docker compose up -d   ->   http://localhost:8080
 services:
   darts-minigames:
-    build: .
+    build:
+      context: .
+      # args:
+      #   # Builds the ready-made Windows package for the agent with this address.
+      #   AGENT_SERVER: "https://darts.your.domain"
     ports:
       - "8080:8080"
     environment:

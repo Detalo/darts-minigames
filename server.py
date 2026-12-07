@@ -113,6 +113,9 @@ HISTORY_ID_RE = re.compile(r"^[0-9a-f]{64}$")
 HISTORY_BLOB_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 MAX_HISTORY_BODY = 768 * 1024   # one blob: a thousand games, packed, fit easily
 MAX_HISTORY_FILES = 5000
+# A blob nobody has written for this long is deleted. Without it the folder
+# fills up with blobs from made-up ids and the server turns away new players.
+HISTORY_MAX_AGE = int(os.environ.get("HISTORY_MAX_AGE_DAYS", "365")) * 86400
 
 # Whose X-Forwarded-For may we believe? Behind nginx all requests otherwise
 # come from the same address and rate limiting would be useless - but taking
@@ -155,6 +158,9 @@ class RateLimit:
 limiter = RateLimit(rate=20.0, burst=60)
 # The history is written once after each game - nobody needs more.
 history_limiter = RateLimit(rate=0.5, burst=10)
+# A new device needs one new blob. Far more from one address is someone
+# filling the folder with made-up ids.
+history_new_limiter = RateLimit(rate=30 / 86400.0, burst=30)
 _history_lock = threading.Lock()
 
 
@@ -175,7 +181,7 @@ def history_get(hid):
     return blob
 
 
-def history_put(hid, blob, base):
+def history_put(hid, blob, base, may_create=lambda: True):
     """Replace the blob - but only if the browser knew the version it is
     replacing (base). Otherwise, when two devices play with the same code,
     the second would not fetch the first one's history but overwrite it.
@@ -185,14 +191,31 @@ def history_put(hid, blob, base):
         if (history_ver(old) if old is not None else "") != (base or ""):
             return 409, history_ver(old) if old is not None else ""
         if old is None:
+            if not may_create():
+                return 429, ""
             os.makedirs(HISTORY_DIR, mode=0o700, exist_ok=True)
             if len(os.listdir(HISTORY_DIR)) >= MAX_HISTORY_FILES:
-                return 507, ""
+                history_prune()
+                if len(os.listdir(HISTORY_DIR)) >= MAX_HISTORY_FILES:
+                    return 507, ""
         tmp = history_path(hid) + ".tmp"
         with open(tmp, "w", encoding="ascii") as f:
             f.write(blob)
         os.replace(tmp, history_path(hid))
         return 200, history_ver(blob)
+
+
+def history_prune(now=None):
+    """Delete blobs (and stale .tmp files) not written for HISTORY_MAX_AGE.
+    Called with the history lock held, only when the folder is full."""
+    cutoff = (now or time.time()) - HISTORY_MAX_AGE
+    for f in os.listdir(HISTORY_DIR):
+        p = os.path.join(HISTORY_DIR, f)
+        try:
+            if os.path.getmtime(p) < cutoff:
+                os.remove(p)
+        except OSError:
+            pass
 
 
 class RoomsFull(Exception):
@@ -334,7 +357,6 @@ class Lobbies:
     on its own (presence). Without it the host would only learn at the next
     dart that the other player is there at all."""
 
-    TTL = 120      # seconds without a sign of life before the lobby counts as empty
     SWEEP = 1800
 
     def __init__(self):
@@ -505,6 +527,11 @@ class Handler(SimpleHTTPRequestHandler):
                 return xff.split(",")[-1].strip()[:45]
         return peer
 
+    def list_directory(self, path):
+        """No directory listings - only the files the page links to."""
+        self.send_error(404)
+        return None
+
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
 
@@ -535,8 +562,13 @@ class Handler(SimpleHTTPRequestHandler):
     def end_headers(self):
         if urlparse(self.path).path in self.OPEN:
             self.send_header("Access-Control-Allow-Origin", "*")
-        # A game tool: never cache, otherwise the browser shows stale scores.
-        self.send_header("Cache-Control", "no-store, must-revalidate")
+        # A versioned file (?v=...) never changes under its URL, so it may stay
+        # cached for good. Everything else - the page, the API - must not be
+        # cached, otherwise the browser shows stale scores.
+        if "?v=" in self.path and not self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+        else:
+            self.send_header("Cache-Control", "no-store, must-revalidate")
         # The site loads nothing from foreign servers and belongs in no
         # foreign frame. The proxy in front is welcome to repeat this.
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -603,11 +635,15 @@ class Handler(SimpleHTTPRequestHandler):
             if not HISTORY_ID_RE.match(hid) or not HISTORY_BLOB_RE.match(blob):
                 return self._json(400, {"error": "invalid"})
             try:
-                code, ver = history_put(hid, blob, str(body.get("base") or ""))
+                ip = self.client_ip()
+                code, ver = history_put(hid, blob, str(body.get("base") or ""),
+                                        lambda: history_new_limiter.allow(ip))
             except OSError:
                 return self._json(503, {"error": "saving failed"})
             if code == 507:
                 return self._json(507, {"error": "server is full"})
+            if code == 429:
+                return self._too_many()
             return self._json(code, {"ok": code == 200, "ver": ver})
 
         if path == "/api/agent/state":
@@ -709,6 +745,18 @@ class Handler(SimpleHTTPRequestHandler):
             return self._stream(code)
         super().do_GET()
 
+    def do_HEAD(self):
+        """Only for /download/: the page asks whether the Windows package is
+        there before offering it. Everything else as usual."""
+        u = urlparse(self.path)
+        if not u.path.startswith("/download/"):
+            return super().do_HEAD()
+        name = u.path[len("/download/"):]
+        ok = name in self.DOWNLOADS and os.path.isfile(os.path.join(AGENT, name))
+        self.send_response(200 if ok else 404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     # "from './x.js'" or "from '../x.js'" in a JS file.
     JS_IMPORT = re.compile(r'(from\s+["\'])(\.{1,2}/[^"\']+\.js)(["\'])')
 
@@ -719,7 +767,10 @@ class Handler(SimpleHTTPRequestHandler):
         themselves had not - and that is exactly where a proxy got stuck,
         serving the old core/players.js while index.html was new. With the
         time in the URL, every changed file is a new URL."""
-        full = os.path.join(STATIC, rel)
+        full = os.path.realpath(os.path.join(STATIC, rel))
+        # Never leave static/: on Windows os.path.join takes "C:/..." as absolute.
+        if not full.startswith(os.path.realpath(STATIC) + os.sep):
+            return False
         try:
             with open(full, encoding="utf-8") as f:
                 src = f.read()

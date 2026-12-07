@@ -2,7 +2,7 @@
 .github
 deploy
 docs
-tools
 *.md
 .build-windows
+__pycache__
 tests
