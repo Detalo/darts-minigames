@@ -3,8 +3,8 @@
    points. If none of the three darts hits, the score is halved
    (rounded up). Everyone starts on 40, the highest score wins at the end. */
 import { defineGame } from "../core/game.js";
-import { ORDER, R, MARK, bedWedge, markBull, markWedge, numberWedge, scoreOf, segOf } from "../core/board.js";
-import { esc, svg } from "../core/dom.js";
+import { ORDER, MARK, bedWedge, markBull, markWedge, scoreOf, segOf } from "../core/board.js";
+import { esc } from "../core/dom.js";
 import { play } from "../core/sound.js";
 
 const START = 40;

@@ -12,7 +12,7 @@
    That is the only way manually placed or drag-corrected darts take effect at
    all – the base (core/game.js) only allows corrections via the pending list,
    never via a per-dart hook. */
-import { defineGame } from "../core/game.js";
+import { clone, defineGame } from "../core/game.js";
 import { ORDER, R, nameOf, pt, segOf } from "../core/board.js";
 import { esc, svg } from "../core/dom.js";
 import { play } from "../core/sound.js";
@@ -45,8 +45,6 @@ function buildWave(n) {
   if (n % 5 === 0) for (let i = 0; i < n / 5; i++) list.push("boss");
   return list;
 }
-
-const clone = (o) => (typeof structuredClone === "function" ? structuredClone(o) : JSON.parse(JSON.stringify(o)));
 
 export default defineGame({
   id: "tower",
@@ -90,7 +88,7 @@ export default defineGame({
     this.g.maxDist = DIFFICULTY[this.g.difficulty] || DIFFICULTY.medium;
     this.nextWave(this.g, 1);
   },
-  startNote() { return `Castle ${this.g.lives} ❤ · ${this.g.winWave} waves`; },
+  startNote() { return `Castle ${this.g.lives} ♥ · ${this.g.winWave} waves`; },
 
   /* ---------- Wave/spawn helpers: they work on a state passed in (st), so the
      same logic serves both the live preview (simulate) and the final commit
@@ -131,7 +129,7 @@ export default defineGame({
       e.dist -= 1;
       if (e.dist > 0) return true;
       st.lives = Math.max(0, st.lives - KIND[e.kind].dmg);
-      st.log.unshift({ text: `${KIND[e.kind].label} enemy reaches the castle (−${KIND[e.kind].dmg} ❤)` });
+      st.log.unshift({ text: `${KIND[e.kind].label} enemy reaches the castle (−${KIND[e.kind].dmg} ♥)` });
       return false;
     });
   },
@@ -216,8 +214,11 @@ export default defineGame({
      each other. */
   live() {
     if (this.g.phase !== "play" || !this.pending.length) return this.g;
-    const key = (this._turnSeq || 0) + ":" + this.pending.map((t) => segOf(t).name).join(",");
-    if (this._liveKey !== key) { this._liveKey = key; this._live = this.simulate(this.pending); }
+    return this.preview(this.pending);
+  },
+  preview(darts) {
+    const key = (this._turnSeq || 0) + ":" + darts.map((t) => segOf(t).name).join(",");
+    if (this._liveKey !== key) { this._liveKey = key; this._live = this.simulate(darts); }
     return this._live;
   },
 
@@ -228,7 +229,9 @@ export default defineGame({
     const g = this.g;
     if (g.phase === "done") return;
     const before = g.lives;
-    const st = this.simulate(darts);
+    // The same result the preview showed - simulating again would roll the
+    // lanes of new enemies once more.
+    const st = this.preview(darts);
     Object.assign(g, { lives: st.lives, wave: st.wave, gold: st.gold, enemies: st.enemies,
       queue: st.queue, spawnGap: st.spawnGap, kills: st.kills, dmg: st.dmg });
     g.log = st.log.concat(g.log);
@@ -241,8 +244,8 @@ export default defineGame({
     g.thrower = this.after(p);
     this.next(this.name(g.thrower) + " to throw",
       (this.n() > 1 ? `${this.name(p)}: ` : "") + (got ? `${got} defeated` : "nobody defeated") +
-      (g.lives < before ? ` · castle loses ${before - g.lives} ❤` : "") +
-      ` · Wave ${g.wave} of ${g.winWave} · castle ${g.lives} ❤`, g.lives < before ? "hurt" : "turn");
+      (g.lives < before ? ` · castle loses ${before - g.lives} ♥` : "") +
+      ` · Wave ${g.wave} of ${g.winWave} · castle ${g.lives} ♥`, g.lives < before ? "hurt" : "turn");
   },
 
   /* ---------- Display ---------- */
@@ -251,7 +254,7 @@ export default defineGame({
     const g = this.g;
     if (g.phase === "done") return `${g.lives <= 0 ? "Castle fallen" : "Castle saved"} · ${g.gold} gold`;
     const st = this.live();
-    return `Castle ${st.lives} ❤ · gold ${st.gold}`;
+    return `Castle ${st.lives} ♥ · gold ${st.gold}`;
   },
 
   stat(p) {

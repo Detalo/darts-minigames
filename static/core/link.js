@@ -141,7 +141,7 @@ export const MODES = [
     // need not read what Windows needs: the window preselects by system,
     // switching takes one click.
     downloadTitle: "How your board reaches Darts Minigames",
-    downloadHint: "Four variants that all do the same. Pick the one that suits "
+    downloadHint: "Several variants that all do the same. Pick the one that suits "
       + "your computer – it is already preselected.",
     downloads: [
       {
@@ -258,7 +258,8 @@ function load() {
       return { mode: v.mode, targets };
     }
   } catch (e) { /* nothing saved, or a private window */ }
-  const old = localStorage.getItem("boardHost");      // format from before the transports
+  let old = null;                                    // format from before the transports
+  try { old = localStorage.getItem("boardHost"); } catch (e) { /* storage blocked */ }
   // First-time visitors usually have no board on the network: playable right away instead of "connecting ..."
   return { mode: old ? "direct" : "manual", targets: { direct: old || UI.defaultHost } };
 }
@@ -406,8 +407,10 @@ function openDirect(myGen) {
   if (!base) return set("error", "Darts Minigames cannot make sense of this address – there is an example in grey in the field.", null);
   let failed = 0;
 
+  let busy = false;      // one request at a time: a late answer must not overwrite a newer one
   const tick = async () => {
-    if (myGen !== gen) return;
+    if (myGen !== gen || busy) return;
+    busy = true;
     try {
       const r = await fetch(base + "/api/state", fetchOpts({ cache: "no-store" }));
       if (!r.ok) throw new Error("Board answers with HTTP " + r.status);
@@ -420,6 +423,8 @@ function openDirect(myGen) {
       // A single dropout should not throw a running game off the display.
       if (snap.link === "connected" && (failed += 1) < 3) return;
       set("error", reason(e, base), null);
+    } finally {
+      busy = false;
     }
   };
 

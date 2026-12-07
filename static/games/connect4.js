@@ -10,7 +10,7 @@
    darts; the display and the dart boxes read through it, and it is only
    committed in onTurnEnd. That way manually placed and dragged darts just work. */
 import { defineGame } from "../core/game.js";
-import { ORDER, R, RING_RULE, ringCounts, ringDim, ringHint, ringSetup, ringShapes, boardTag, markWedge, numberWedge, pt, segOf } from "../core/board.js";
+import { ORDER, R, RING_RULE, ringCounts, ringDim, ringHint, ringSetup, boardTag, markWedge, numberWedge, pt, segOf } from "../core/board.js";
 import { GAME } from "../config.js";
 import { svg } from "../core/dom.js";
 import { play } from "../core/sound.js";

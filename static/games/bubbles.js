@@ -8,7 +8,7 @@
    follows a Lissajous path. A dart remembers in onDart when it landed
    (_shape.at); that keeps simulate() pure, and corrections, "undo" and
    online play all come to the same result. */
-import { defineGame } from "../core/game.js";
+import { defineGame, rnd } from "../core/game.js";
 import { coordsOf, distTo, onBoard } from "../core/board.js";
 import { svg } from "../core/dom.js";
 import { play } from "../core/sound.js";
@@ -19,12 +19,6 @@ const AMP = 0.6;           // how far the paths swing out (board radius 1)
 const GRAZE = 0.06;        // this close a miss still counts half
 const LEAD = 1500;         // time for the "X to throw" overlay, ms
 const COLS = ["#38bdf8", "#a78bfa", "#f472b6", "#facc15"];
-
-function rnd(a, b) {
-  let h = (a * 374761393 + b * 668265263) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 
 export default defineGame({
   id: "bubbles",
@@ -74,7 +68,6 @@ export default defineGame({
   },
   deadline() { return this.g.turnStart + this.g.limit * 1000; },
 
-  atOf(t) { return (t._shape && t._shape.at) || Date.now(); },
 
   /* ---------- Scoring ---------- */
   simulate(darts) {

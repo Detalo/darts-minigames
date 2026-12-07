@@ -7,8 +7,12 @@
    possible. Pattern A: simulate() moves the darts on from g.pos, it is
    committed in onTurnEnd. */
 import { defineGame } from "../core/game.js";
-import { ORDER, R, RING_RULE, ringCounts, ringDim, ringHint, ringSetup, ringShapes, numberWedge, segOf } from "../core/board.js";
+import { ORDER, RING_RULE, ringCounts, ringHint, ringSetup, ringShapes, segOf } from "../core/board.js";
 import { esc } from "../core/dom.js";
+import { iconSvg } from "../core/icons.js";
+
+// The menu icon without its own colour, so it takes the player colour.
+const HORSE = iconSvg("horse").replace(/ style="[^"]*"/, "");
 import { play } from "../core/sound.js";
 import { GAME } from "../config.js";
 
@@ -83,7 +87,7 @@ export default defineGame({
     const p = g.thrower;
     const st = this.simulate(darts);
     g.pos = st.pos;
-    g.darts[p] += darts.length;
+    g.darts[p] += st.marks.filter((m) => m.kind !== "void").length;   // darts after the win do not count
     const run = st.marks.filter((m) => m.kind === "run").reduce((s, m) => s + m.k, 0);
     const kicks = st.marks.filter((m) => m.kind === "kick" && m.k);
     const text = (run ? `+${run} steps` : "no step") +
@@ -116,7 +120,7 @@ export default defineGame({
     const g = this.g, st = this.live();
     return this.seats().map((p) => {
       const cells = Array.from({ length: g.goal + 1 }, (_, i) =>
-        `<td class="${i === g.goal ? "goal" : ""}">${st.pos[p] === i ? `<b style="color:${this.col(p)}">🏇</b>` : ""}</td>`).join("");
+        `<td class="${i === g.goal ? "goal" : ""}">${st.pos[p] === i ? `<b class="horse" style="color:${this.col(p)}">${HORSE}</b>` : ""}</td>`).join("");
       return `<tr><th style="color:${this.col(p)}"><i style="background:${this.col(p)}">${g.lane[p] || ""}</i>${esc(this.name(p))}</th>${cells}</tr>`;
     }).join("");
   },

@@ -165,6 +165,16 @@ export function hitMarker(coords, label, fill) {
 /* Tag on the board: dark circle with a white number (column, value,
    shields ...). data-tag keeps it as big as it looks when zooming in,
    instead of covering the board (scaleOverlay). */
+/* Tag beside a bed (number n, multiplier m) - just off the ring, so it does
+   not cover the bed's own highlight. */
+export function bedTag(layer, n, m, text, r = 0.072) {
+  const rad = n === 25 ? 0.17
+    : m === 3 ? R.tIn - 0.115
+    : m === 2 ? R.dIn - 0.125
+    : (R.tOut + R.dIn) / 2;
+  return boardTag(layer, pt(rad, n === 25 ? 0 : ORDER.indexOf(n) * 18), text, { r, font: 0.054 });
+}
+
 export function boardTag(layer, [x, y], text, { r = 0.058, font = 0.065 } = {}) {
   const base = `translate(${x} ${y})`;
   const g = svg("g", { transform: base });

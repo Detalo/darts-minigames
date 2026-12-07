@@ -51,6 +51,7 @@ export const UI = {
   chatPopMs: 10000,      // how long an incoming chat message pops up
   grabRadius: 0.06,      // grab radius when moving a dart
   logLines: 12,
+  logKeep: 60,           // entries a game log keeps at most (the "all" view shows them)
   undoSteps: 30,         // how many visits the "Undo" button can go back
   good: "#3ecf7a", bad: "#ef4b4b", accent: "#ffb020",
 };

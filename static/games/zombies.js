@@ -15,8 +15,8 @@
    field when dragging, see place() in core/game.js). simulate() works out
    from g, the darts and the clock which zombies they caught; it is only
    committed in onTurnEnd. That way corrected darts work too. */
-import { defineGame } from "../core/game.js";
-import { ORDER, R, MARK, bedWedge, markWedge, numberWedge, segOf } from "../core/board.js";
+import { defineGame, rnd } from "../core/game.js";
+import { ORDER, MARK, bedWedge, markWedge, segOf } from "../core/board.js";
 import { svg } from "../core/dom.js";
 import { play } from "../core/sound.js";
 import { GAME, UI } from "../config.js";
@@ -27,13 +27,6 @@ const FIRST = 4000;          // quiet time after the bull-off, ms
 const SPEED = { slow: 90000, normal: 60000, fast: 40000 };   // walking time top -> base
 const POOF_MS = 900;
 const MAX = 2000;             // horde() never works out more zombies than this
-
-/* Fixed randomness: same input, same number (0 <= x < 1). */
-function rnd(a, b) {
-  let h = (a * 374761393 + b * 668265263) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 
 const label = (z) => (z.m === 3 ? "T" : z.m === 2 ? "D" : "") + z.n;
 
@@ -129,7 +122,6 @@ export default defineGame({
     return { zs, kills, score, count, hits, breached, lives, resolved, now };
   },
 
-  atOf(t) { return (t._shape && t._shape.at) || Date.now(); },
 
   live() { return this.simulate(this.g.phase === "play" ? this.pending : []); },
 
@@ -189,7 +181,7 @@ export default defineGame({
     const got = st.hits.reduce((s, h) => s + (h ? h.length : 0), 0);
     g.thrower = this.after(p);
     this.next(this.name(g.thrower) + " to throw",
-      `${this.name(p)}: ` + (got ? `${got} taken out` : "caught none") + ` · Base ${st.lives} ❤`,
+      `${this.name(p)}: ` + (got ? `${got} taken out` : "caught none") + ` · Base ${st.lives} ♥`,
       got ? "turn" : "miss");
   },
 
@@ -199,7 +191,7 @@ export default defineGame({
     if (g.phase === "done") return "Game over";
     const st = this.live();
     const left = g.horde ? ` · ${g.horde - Object.keys(st.kills).length - st.breached.length} left` : "";
-    return `Base ${st.lives} ❤${left}`;
+    return `Base ${st.lives} ♥${left}`;
   },
 
   turnText() {
@@ -222,7 +214,7 @@ export default defineGame({
     st.zs.forEach((z) => {
       const k = st.kills[z.id];
       if (k) ev.push({ at: k.at, html: this.li(k.p, `${label(z)} taken out (+${10 * k.m})`) });
-      else if (z.arrive <= st.now) ev.push({ at: z.arrive, html: `<li>🧟 ${label(z)} broke through</li>` });
+      else if (z.arrive <= st.now) ev.push({ at: z.arrive, html: `<li>${label(z)} broke through</li>` });
     });
     return ev.sort((a, b) => b.at - a.at).slice(0, UI.logLines).map((e) => e.html).join("");
   },
@@ -273,9 +265,12 @@ export default defineGame({
           stroke: this.col(k.p), "stroke-width": 0.02 }));
       }
       const danger = f > 0.75;
-      const body = svg("text", { "font-size": 0.22, "text-anchor": "middle", "dominant-baseline": "central" });
-      body.textContent = k ? "💥" : "🧟";
-      g.appendChild(body);
+      // Drawn, not an emoji: a head with two eyes; a hit one is only the ring above.
+      if (!k) {
+        g.appendChild(svg("circle", { r: 0.085, fill: danger ? "#b5d96b" : "#7fb069",
+          stroke: "#1b2a12", "stroke-width": 0.012 }));
+        [-0.03, 0.03].forEach((ex) => g.appendChild(svg("circle", { cx: ex, cy: -0.015, r: 0.014, fill: "#1b2a12" })));
+      }
       if (!k) {
         const w = 0.07 + 0.06 * label(z).length;
         g.appendChild(svg("rect", { x: -w / 2, y: -0.27, width: w, height: 0.12, rx: 0.03,

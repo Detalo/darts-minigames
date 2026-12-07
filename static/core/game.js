@@ -123,8 +123,28 @@ function bump(el, cls = "bump") {
    would take another's first message for its own, already shown one. */
 let noteCount = 0;
 
+/* Repeatable random number in [0, 1) from two integers (e.g. visit and
+   slot): every browser and every redraw gets the same value, so a
+   simulation stays pure without storing the dice. */
+export function rnd(a, b) {
+  let h = (a * 374761393 + b * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/* Fair shuffle (Fisher-Yates) of a copy. sort(() => Math.random() - 0.5)
+   is not fair: some orders come up far more often. */
+export function shuffle(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 /* Deep copy of the game state – it only holds data, no functions or elements. */
-const clone = (o) => (typeof structuredClone === "function"
+export const clone = (o) => (typeof structuredClone === "function"
   ? structuredClone(o) : JSON.parse(JSON.stringify(o)));
 
 const GameBase = {
@@ -473,6 +493,8 @@ const GameBase = {
   /* Game over: leave the final message up. */
 
   finish(main, sub) {
+    // Alone there is nobody to beat: "Sam wins" would read odd.
+    if (this.n() === 1 && / wins$/.test(main)) main = "Game over";
     this.g.phase = "done";
     this.g.result = { main, sub: sub || "", at: Date.now() };
     this.mark(main, sub, "win", UI.resultMs);
@@ -537,7 +559,8 @@ const GameBase = {
     const n = this._noteToShow;
     if (!n || !this.flashEl) return;
     this._noteToShow = null;
-    this.flash(n.main, n.sub, n.ms || UI.flashMs);
+    // The note was written by another browser: show it as text, never as markup.
+    this.flash(esc(n.main || ""), esc(n.sub || ""), Math.min(Number(n.ms) || UI.flashMs, UI.resultMs));
     play(n.cue || "turn");
   },
 
@@ -561,6 +584,16 @@ const GameBase = {
     }
     return p;
   },
+
+  /* Is p the last one of the round? Going round in turn, the round ends
+     before the starter's place in the order comes up again. */
+  isLast(p) {
+    const o = this.g.order, nxt = this.after(p);
+    return nxt === p || o.indexOf(nxt) <= o.indexOf(p);
+  },
+
+  /* When a dart landed - games with a clock stamp it in onDart (_shape.at). */
+  atOf(t) { return (t._shape && t._shape.at) || Date.now(); },
 
   /* New round: p starts - or, if p is out, the next player. */
   startRound(p) {
@@ -617,14 +650,17 @@ const GameBase = {
     const th = (d.throws || []).slice(0, max);
     if (th.length > this.boardCount) {
       // only take the newly detected darts – manual corrections are kept
-      th.slice(this.boardCount).forEach((t) => {
-        if (this.pending.length < max) this.pending.push(t);
+      const added = th.slice(this.boardCount).filter((t) => {
+        if (this.pending.length >= max) return false;
+        this.pending.push(t);
+        return true;
       });
       this.boardCount = th.length;
       this.render();
-      const last = th[th.length - 1];
-      announceHit(this.board, last);
-      if (this.onDart && g.phase === "play") this.onDart(last);
+      announceHit(this.board, th[th.length - 1]);
+      // Every new dart gets its onDart, not only the last: the board may report
+      // two at once, and games stamp the landing time or shape there.
+      if (this.onDart && g.phase === "play") added.forEach((t) => this.onDart(t));
       return;
     }
     this.boardCount = th.length;
@@ -686,6 +722,9 @@ const GameBase = {
     if (this.pending.length) {
       this.pending.pop();
       this.drag = null;
+      // Games remember what they have announced this visit (bust, checkout);
+      // with a dart gone, the same announcement may be due again.
+      if (this.g.said) this.g.said = "";
       return this.render();
     }
     this.undo();
@@ -1019,6 +1058,9 @@ const GameBase = {
     }
 
     this.renderGone();
+    // Every game's log is newest first. It is copied on every undo save and
+    // sent online with every state, so it must not grow without end.
+    if (Array.isArray(g.log) && g.log.length > UI.logKeep) g.log.length = UI.logKeep;
     this.publish();          // after every change: send the state to the other players
     if (g.phase === "done") this.remember();
     this.autoSkip();

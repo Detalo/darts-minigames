@@ -77,7 +77,9 @@ function pop(msg) {
   const box = $("chatPops");
   const ms = UI.chatPopMs;
   if (!box || !(ms > 0)) return;
-  const el = document.createElement("div");
+  // A button, so the keyboard reaches it too.
+  const el = document.createElement("button");
+  el.type = "button";
   el.className = "chatPop p" + seatOf(msg);
   el.innerHTML = `<span class="cwho">${esc(msg.name || playerName(seatOf(msg)))}</span>`
     + `<span class="ctext">${esc(msg.text)}</span>`;

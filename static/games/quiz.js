@@ -11,7 +11,7 @@
    visit may answer (mayThrow); the clock is triggered by the device in
    control (inControl). The question is picked at random when the visit
    ends and stored in g – so "undo" and online play see the same one. */
-import { defineGame } from "../core/game.js";
+import { defineGame, shuffle } from "../core/game.js";
 import { segOf, scoreOf } from "../core/board.js";
 import { esc } from "../core/dom.js";
 import { play } from "../core/sound.js";
@@ -50,7 +50,12 @@ export default defineGame({
   startNote() { return "Throw first, then know"; },
 
   /* While a question is open, nobody throws. */
-  turnDarts() { return this.g && this.g.quiz ? 0 : UI.dartsPerTurn; },
+  turnDarts() { return this.g && this.g.quiz ? 0 : 3; },   // the third dart picks the category
+
+  /* Undo only clears darts of the visit being thrown. Bringing back a past
+     visit would bring back the moment before its question - and a fresh
+     question to retry a wrong answer. */
+  canStepBack() { return !!this.g && !this.g.quiz && this.mayThrow() && this.pending.length > 0; },
 
   /* ---------- Pot and category ---------- */
   evalTurn(darts) {
@@ -73,7 +78,7 @@ export default defineGame({
     if (!pool.length) { g.used = []; pool = QUESTIONS.map((q, i) => i); }
     const qi = pool[Math.floor(Math.random() * pool.length)];
     g.used.push(qi);
-    const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+    const order = shuffle([0, 1, 2, 3]);
     return { qi, order };
   },
 
@@ -95,7 +100,6 @@ export default defineGame({
   answer(i) {
     const g = this.g, z = g.quiz;
     if (!z || z.answer !== null) return;
-    const q = QUESTIONS[z.qi];
     z.answer = i === null ? -1 : z.order[i];
     z.at = Date.now();
     const right = z.answer === 0;          // answer 0 is always the correct one in the questions
@@ -104,7 +108,6 @@ export default defineGame({
     play(right ? "win" : "miss");
     this.render();
     setTimeout(() => { if (this.g === g && g.quiz === z) this.afterAnswer(); }, SHOW_MS);
-    return q;
   },
 
   afterAnswer() {
@@ -122,10 +125,6 @@ export default defineGame({
       `${this.name(p)}: ${right ? `right – +${z.pot}` : "the pot is gone"}`, "turn");
   },
 
-  isLast(p) {
-    const o = this.g.order, nxt = this.after(p);
-    return nxt === p || o.indexOf(nxt) <= o.indexOf(p);
-  },
 
   /* ---------- Question box and clock ---------- */
   init() {

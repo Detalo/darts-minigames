@@ -4,13 +4,14 @@
 import { SOUND } from "../config.js";
 
 let ac = null;
-let on = localStorage.getItem("sound") !== "0";
+let on = true;
+try { on = localStorage.getItem("sound") !== "0"; } catch (e) { /* storage blocked: sound stays on */ }
 
 export const soundOn = () => on;
 
 export function toggleSound() {
   on = !on;
-  localStorage.setItem("sound", on ? "1" : "0");
+  try { localStorage.setItem("sound", on ? "1" : "0"); } catch (e) { /* storage blocked */ }
   if (on) play("hit");
   return on;
 }

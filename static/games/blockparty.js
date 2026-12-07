@@ -14,7 +14,7 @@
    and it is only committed in onTurnEnd. Randomness (column on a miss, gap
    in the garbage row) comes from a counter in this.g – so the same darts
    always give the same result. */
-import { defineGame } from "../core/game.js";
+import { defineGame, rnd } from "../core/game.js";
 import { ORDER, R, boardTag, pt, segOf } from "../core/board.js";
 import { play } from "../core/sound.js";
 import { GAME } from "../config.js";
@@ -36,13 +36,6 @@ const PIECES = {
 };
 const TYPES = Object.keys(PIECES);
 const GARBAGE_COL = "#5b6275";
-
-/* Small, fixed randomness: same input, same number (0 <= x < 1). */
-function rnd(a, b) {
-  let h = (a * 374761393 + b * 668265263) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 
 const emptyGrid = () => Array.from({ length: H }, () => Array(W).fill(null));
 const cloneGrid = (g) => g.map((r) => r.slice());
@@ -167,6 +160,7 @@ export default defineGame({
   rotOf(t, type) { return ((t._shape && t._shape.rot) || 0) % PIECES[type].shapes.length; },
 
   /* Hold the moment: dart 1 the shape, dart 2 the rotation. */
+  turnDarts() { return 3; },     // the rules need exactly three darts, whatever the settings say
   onDart(t) {
     const i = this.pending.indexOf(t);
     if (i === 0 && !t._shape) t._shape = { type: this.showing([]).type };

@@ -6,8 +6,8 @@
 
    Pattern A: simulate() counts on from g.at, committed in onTurnEnd. */
 import { defineGame } from "../core/game.js";
-import { R, RING_RULE, ringCounts, ringDim, ringHint, ringSetup, ringShapes, numberWedge, segOf } from "../core/board.js";
-import { esc, svg } from "../core/dom.js";
+import { RING_RULE, ringCounts, ringHint, ringSetup, ringShapes, segOf } from "../core/board.js";
+import { esc } from "../core/dom.js";
 import { play } from "../core/sound.js";
 import { GAME, UI } from "../config.js";
 
@@ -74,7 +74,7 @@ export default defineGame({
     const st = this.simulate(darts);
     const from = g.at[p];
     g.at[p] = st.at;
-    g.darts[p] += darts.length;
+    g.darts[p] += st.marks.filter((m) => m.kind !== "void").length;   // darts after the win do not count
     g.log.unshift({ p, text: st.at === from ? `stays on ${this.label(from)}` : `${this.label(from)} → ${st.win ? "finished" : this.label(st.at)}` });
     if (st.win) {
       g.win = p;

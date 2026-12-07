@@ -9,7 +9,6 @@
 import { defineGame } from "../core/game.js";
 import { segOf } from "../core/board.js";
 import { play } from "../core/sound.js";
-import { UI } from "../config.js";
 
 const GOAL = 100;
 /* Ladders (up) and snakes (down): from -> to. Arranged by a search: none

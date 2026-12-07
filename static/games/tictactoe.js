@@ -9,7 +9,7 @@
    the big single (too easy to hit), hard only double and triple
    (in the centre only the bullseye). Pattern A: simulate() places the marks from g.cells, it is
    committed in onTurnEnd. */
-import { defineGame } from "../core/game.js";
+import { defineGame, shuffle } from "../core/game.js";
 import { ORDER, R, RING_RULE, numberWedge, ringCounts, ringHint, ringSetup, ringShapes, segOf } from "../core/board.js";
 import { esc, svg } from "../core/dom.js";
 import { play } from "../core/sound.js";
@@ -58,7 +58,7 @@ export default defineGame({
 
   /* Nine numbers for a game: eight different ones, the bull in the centre. */
   deal() {
-    const pool = ORDER.slice().sort(() => Math.random() - 0.5).slice(0, 8);
+    const pool = shuffle(ORDER).slice(0, 8);
     this.g.nums = pool.slice(0, 4).concat([25], pool.slice(4));
     this.g.cells = Array(9).fill(null);
     this.g.win = null;

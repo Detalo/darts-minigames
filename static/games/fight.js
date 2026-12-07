@@ -4,7 +4,7 @@
    same amount. Every X rounds new numbers are drawn. Whoever drops to 0 lives
    is out; play goes on until only one is left standing. */
 import { defineGame } from "../core/game.js";
-import { ORDER, R, markWedge, nameOf, numberWedge, segOf } from "../core/board.js";
+import { ORDER, markWedge, nameOf, segOf } from "../core/board.js";
 import { play } from "../core/sound.js";
 import { GAME, UI } from "../config.js";
 

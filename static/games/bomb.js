@@ -7,8 +7,8 @@
    The wires follow fixed from g.seed and g.seq (the number of the visit),
    the clock from g.turnStart and the moment every dart remembers in onDart
    (_shape.at). That keeps simulate() pure. */
-import { defineGame } from "../core/game.js";
-import { ORDER, R, MARK, bedWedge, markWedge, numberWedge, segOf } from "../core/board.js";
+import { defineGame, rnd } from "../core/game.js";
+import { ORDER, MARK, bedWedge, markWedge, segOf } from "../core/board.js";
 import { esc } from "../core/dom.js";
 import { play } from "../core/sound.js";
 import { GAME, UI } from "../config.js";
@@ -31,12 +31,6 @@ const REGIONS = [
   { id: "right", text: "right half", ok: (n) => HALF.right.includes(n), nums: () => HALF.right },
 ];
 
-function rnd(a, b) {
-  let h = (a * 374761393 + b * 668265263) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
 export default defineGame({
   id: "bomb",
   title: "Bomb",
@@ -49,7 +43,8 @@ export default defineGame({
     "Easy: halves of the board or even/odd numbers. Medium: plus a particular single. Hard: a single and twice the double or triple of a number. What counts right now lights up on the board.",
     "Each wire has its own clock. A wrong dart, a miss or too late: BOOM – one life gone, the visit is over.",
     "All three wires cut: defused, one point.",
-    "Whoever has no lives left is out. After the last round, whoever defused the most bombs wins; on a tie the remaining lives count.",
+    "Whoever has no lives left is out. If only one player still has lives, the game ends and that player wins.",
+    "Otherwise, after the last round, whoever defused the most bombs wins; on a tie the remaining lives count.",
   ],
   setup: [
     { key: "level", type: "select", label: "Difficulty",
@@ -91,7 +86,6 @@ export default defineGame({
     return [reg(region(1)), reg(region(2)), reg(region(3))];
   },
 
-  atOf(t) { return (t._shape && t._shape.at) || Date.now(); },
 
   /* ---------- Scoring ----------
      Wire i has its clock from the moment wire i-1 is cut (for wire 1 from
@@ -118,6 +112,7 @@ export default defineGame({
 
   live() { return this.simulate(this.g.phase === "play" ? this.pending : []); },
 
+  turnDarts() { return 3; },     // the rules need exactly three darts, whatever the settings say
   onDart(t) {
     if (!t._shape) t._shape = { at: Date.now() };
     const st = this.live();
@@ -151,21 +146,17 @@ export default defineGame({
 
     const alive = this.seats().filter((q) => g.left[q] > 0);
     const lastOfRound = this.isLast(p);
-    if ((this.n() > 1 && alive.length <= 1) || alive.length === 0 || (lastOfRound && g.round >= g.rounds)) {
-      return this.finishGame();
+    if (this.n() > 1 && alive.length === 1) {
+      const w = alive[0];
+      return this.finish(this.name(w) + " wins", "Last one standing · "
+        + this.seats().map((q) => `${this.name(q)} ${g.defused[q]}× defused`).join(" · "));
     }
+    if (alive.length === 0 || (lastOfRound && g.round >= g.rounds)) return this.finishGame();
     if (lastOfRound) g.round++;
     g.thrower = this.after(p);
     this.next(this.name(g.thrower) + " to throw", `${this.name(p)}: ${what}`, st.done ? "win" : "hurt");
   },
 
-  /* Is p the last one of the round? Going round in turn, the round ends before the starter. */
-  isLast(p) {
-    const g = this.g;
-    const nxt = this.after(p);
-    const order = g.order;
-    return order.indexOf(nxt) <= order.indexOf(p) || nxt === p;
-  },
 
   finishGame() {
     const g = this.g;
@@ -197,7 +188,7 @@ export default defineGame({
 
   stat(p) {
     const g = this.g;
-    return { defused: g.defused[p], info: g.left[p] > 0 ? `${"❤".repeat(g.left[p])}` : "out" };
+    return { defused: g.defused[p], info: g.left[p] > 0 ? `${"♥".repeat(g.left[p])}` : "out" };
   },
 
   /* The three wires, cut ones struck through, below them the log. */
@@ -207,16 +198,16 @@ export default defineGame({
     const wires = st ? st.ws.map((w, i) => {
       const state = i < st.cut ? "cut" : st.boom && i === st.cut ? "boom" : i === st.cut ? "now" : "";
       return `<li class="wire ${state}"><b style="background:${WIRE_COLS[i]}"></b>` +
-        `${esc(w.text)}${state === "cut" ? " ✂" : state === "boom" ? " 💥" : ""}</li>`;
+        `${esc(w.text)}${state === "cut" ? " · cut" : state === "boom" ? " · BOOM" : ""}</li>`;
     }).join("") : "";
     return wires + g.log.slice(0, UI.logLines).map((l) => this.li(l.p, esc(l.text))).join("");
   },
 
   box(t, i) {
     const m = this.live().marks[i] || {};
-    if (m.kind === "cut") return { main: "✂", sub: `Wire ${i + 1}` };
-    if (m.kind === "late") return { main: "💥", sub: "too late", cls: "dead" };
-    if (m.kind === "wrong") return { main: "💥", sub: "wrong", cls: "dead" };
+    if (m.kind === "cut") return { main: "Cut", sub: `Wire ${i + 1}` };
+    if (m.kind === "late") return { main: "BOOM", sub: "too late", cls: "dead" };
+    if (m.kind === "wrong") return { main: "BOOM", sub: "wrong", cls: "dead" };
     return { main: "–", sub: "void", cls: "dead" };
   },
 

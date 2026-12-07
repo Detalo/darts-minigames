@@ -74,8 +74,12 @@ export function setRemoteNames(list) {
   remote = Array.isArray(list) ? list.slice(0, MAX) : null;
 }
 
-/* A player's name – the fallback is in config.js. */
-export function playerName(p) {
+/* A player's name – the fallback is in config.js.
+   Names reach many innerHTML templates and come from other browsers too, so
+   markup characters are dropped here, once, instead of at every template. */
+const safeName = (s) => String(s || "").replace(/[<>&"'`]/g, "").slice(0, 20);
+export function playerName(p) { return safeName(rawName(p)); }
+function rawName(p) {
   if (!lobby.isOnline()) return names[p] || PLAYERS.names[p] || LETTER(p);
   const fixed = lobby.fixedName(p);
   if (fixed) return fixed;

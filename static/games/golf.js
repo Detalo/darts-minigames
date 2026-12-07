@@ -6,7 +6,7 @@
    Whoever played the previous hole best tees off on the next one, then play
    goes round in order. */
 import { defineGame } from "../core/game.js";
-import { R, markWedge, nameOf, numberWedge, segOf } from "../core/board.js";
+import { R, markWedge, nameOf, segOf } from "../core/board.js";
 import { GAME, UI } from "../config.js";
 import { esc } from "../core/dom.js";
 
